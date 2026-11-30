@@ -15,6 +15,14 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContext = workspace;
+        Loaded += InitializeMedia;
+        Closed += (_, _) => _ = workspace.CloseMediaAsync();
+    }
+
+    private async void InitializeMedia(object sender, RoutedEventArgs e)
+    {
+        Loaded -= InitializeMedia;
+        await workspace.InitializeMediaAsync();
     }
 
     private void OpenSettings(object sender, RoutedEventArgs e)

@@ -1,0 +1,280 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using VRThumbnailMaker.Core.Models;
+using VRThumbnailMaker.Infrastructure.Hardware;
+using VRThumbnailMaker.Media.Decoding;
+using VRThumbnailMaker.Media.FFmpeg;
+using VRThumbnailMaker.Media.Rendering;
+
+namespace VRThumbnailMaker.App.ViewModels;
+
+public sealed partial class WorkspaceViewModel
+{
+    private readonly FrameReader reader = new();
+    private readonly SemaphoreSlim renderGate = new(1, 1);
+    private CancellationTokenSource? frameRequest;
+    private CancellationTokenSource? renderRequest;
+    private D3D11VrRenderer? renderer;
+    private GpuAdapter? renderAdapter;
+    private BgraFrame? uploaded;
+    private FrameReadResult? currentFrame;
+    private bool mediaReady;
+    private bool closed;
+
+    [ObservableProperty] private IReadOnlyList<GpuAdapter> adapters = [];
+    [ObservableProperty] private IReadOnlyList<DecoderCapability> decoderCapabilities = [];
+    [ObservableProperty] private string videoProcessingStatus = "Detecting FFmpeg and DXGI…";
+    [ObservableProperty] private string decoderStatus = "—";
+    [ObservableProperty] private string renderStatus = "—";
+    [ObservableProperty] private BitmapSource? sourceFrame;
+    [ObservableProperty] private BitmapSource? projectedFrame;
+    [ObservableProperty] private string frameStatus = "Select a video";
+    [ObservableProperty] private string mediaDetails = "";
+
+    partial void OnFrameStatusChanged(string value) => OnPropertyChanged(nameof(PreviewLabel));
+    public string SourceHeading => SelectedMedia?.Sample == true ||
+        currentFrame?.Metadata.Video.Tags.GetValueOrDefault("stereo_layout_code") == "1" ? "SOURCE · SBS" : "SOURCE";
+
+    internal static string AdapterLabel(GpuAdapter adapter) => $"Adapter {adapter.Index} · {adapter.Name}";
+
+    internal async Task InitializeMediaAsync()
+    {
+        FfmpegRuntime.Message += OnNativeLog;
+        try
+        {
+            Adapters = await Task.Run(DxgiAdapters.Enumerate);
+            if (closed) return;
+            foreach (var adapter in Adapters)
+                AddLog("Info", "DXGI", $"{AdapterLabel(adapter)} · {adapter.DedicatedBytes / (1024d * 1024 * 1024):F1} GiB dedicated");
+        }
+        catch (Exception error)
+        {
+            if (!closed) AddLog("Error", "DXGI", error.Message);
+        }
+        try
+        {
+            var runtime = await Task.Run(FfmpegRuntime.Initialize);
+            if (closed) return;
+            DecoderCapabilities = await Task.Run(() => VRThumbnailMaker.Media.Decoding.DecoderCapabilities.Probe(Adapters));
+            if (closed) return;
+            mediaReady = true;
+            var active = DecoderCapabilities.Where(capability => capability.DeviceReady).Select(capability => capability.Backend).Distinct();
+            VideoProcessingStatus = $"FFmpeg {runtime.Version} · ready devices: {string.Join(", ", active.Prepend(DecodeBackend.Cpu))}";
+            AddLog("Info", "FFmpeg", $"{VideoProcessingStatus} · libwebp: {runtime.Webp} · build: {string.Join(", ", runtime.DeviceTypes)}");
+            foreach (var capability in DecoderCapabilities)
+                AddLog(capability.DeviceReady ? "Info" : "Error", capability.Adapter.Name,
+                    $"{capability.Backend}: {capability.DeviceError ?? $"device ready · codec candidates {string.Join(", ", capability.CompiledCodecs)}"}");
+            RequestFrame(immediate: true);
+        }
+        catch (Exception error) when (error is IOException or DllNotFoundException or InvalidOperationException or EntryPointNotFoundException or BadImageFormatException or PlatformNotSupportedException)
+        {
+            if (closed) return;
+            VideoProcessingStatus = error.Message;
+            FrameStatus = "FFmpeg unavailable · see Log";
+            AddLog("Error", "FFmpeg", error.Message);
+        }
+    }
+
+    private GpuAdapter? ChosenAdapter => Adapters.FirstOrDefault(adapter =>
+        Settings.Gpu == AdapterLabel(adapter) || Settings.Gpu == $"Adapter {adapter.Index}") ??
+        Adapters.FirstOrDefault(adapter => adapter.VendorId == 0x10DE) ?? Adapters.FirstOrDefault();
+
+    private void OnNativeLog(int severity, string message) =>
+        PostMediaLog(severity <= 16 ? "Error" : "Info", "FFmpeg", message);
+
+    private void PostMediaLog(string level, string source, string message)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is null || dispatcher.HasShutdownStarted) return;
+        dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+        {
+            if (!closed) AddLog(level, source, message);
+        }));
+    }
+
+    private void ClearFrame()
+    {
+        frameRequest?.Cancel();
+        renderRequest?.Cancel();
+        currentFrame = null;
+        SourceFrame = null;
+        ProjectedFrame = null;
+        DecoderStatus = "—";
+        RenderStatus = "—";
+        MediaDetails = "";
+        OnPropertyChanged(nameof(SourceHeading));
+        OnPropertyChanged(nameof(Duration));
+        OnPropertyChanged(nameof(DurationText));
+    }
+
+    private async void RequestFrame(bool immediate = false)
+    {
+        if (closed || !mediaReady || SelectedMedia is not { Sample: false } item) return;
+        frameRequest?.Cancel();
+        renderRequest?.Cancel();
+        using var request = new CancellationTokenSource();
+        frameRequest = request;
+        var token = request.Token;
+        try
+        {
+            if (!immediate) await Task.Delay(180, token);
+            FrameStatus = "Reading frame…";
+            var first = Settings.Acceleration switch
+            {
+                "NVDEC" => DecodeBackend.Nvdec,
+                "D3D11VA" => DecodeBackend.D3D11Va,
+                "Quick Sync" => DecodeBackend.QuickSync,
+                _ => DecodeBackend.Cpu
+            };
+            var adapter = ChosenAdapter;
+            if (Settings.Gpu != "Automatic adapter" &&
+                !Adapters.Any(info => Settings.Gpu == AdapterLabel(info) || Settings.Gpu == $"Adapter {info.Index}"))
+                AddLog("Info", "DXGI", $"Configured adapter {Settings.Gpu} is unavailable. Using {adapter?.Name ?? "CPU"}.");
+            var result = await reader.ReadAsync(item.Path, TimeSpan.FromSeconds(Seek), adapter, first,
+                Settings.Acceleration == "Automatic", Settings.CpuFallback,
+                TimeSpan.FromSeconds(Math.Clamp(Settings.TimeoutSeconds, 1, 600)),
+                message => PostMediaLog("Info", "Decoder fallback", message), token);
+            if (token.IsCancellationRequested || closed || item != SelectedMedia) return;
+            currentFrame = result;
+            OnPropertyChanged(nameof(SourceHeading));
+            SourceFrame = ToBitmap(result.Frame);
+            var stream = result.Metadata.Video;
+            item.Details = $"{stream.Width} × {stream.Height} · {stream.Codec} {stream.BitDepth}-bit · {result.Metadata.Duration:hh\\:mm\\:ss}";
+            var audio = result.Metadata.Streams.Where(value => value.Kind == "AUDIO")
+                .Select(value => $"{value.Codec} {value.Channels}ch {value.SampleRate:N0} Hz");
+            MediaDetails = $"{item.Details} · {result.Metadata.FileSize / (1024d * 1024):N1} MiB\n" +
+                $"{stream.Profile ?? "—"} · {stream.FramesPerSecond:0.##} fps · {stream.PixelFormat ?? "—"} · {result.Metadata.BitRate / 1000:N0} kb/s\n" +
+                $"Color {stream.ColorSpace ?? "—"} / {stream.ColorRange ?? "—"} · Rotation {stream.Rotation?.ToString("0.##") ?? "—"}\n" +
+                $"Audio · {string.Join(", ", audio.DefaultIfEmpty("—"))}";
+            DecoderStatus = $"{result.Backend} ({result.DecoderName})";
+            FrameStatus = $"PTS {result.Frame.Timestamp:hh\\:mm\\:ss\\.fff} · single frame";
+            OnPropertyChanged(nameof(Duration));
+            OnPropertyChanged(nameof(DurationText));
+            if (immediate) AddLog("Info", item.Name, $"{item.Details} · {DecoderStatus} · {result.BytesRead:N0} AVIO bytes");
+            RequestProjection();
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            if (!token.IsCancellationRequested && !closed)
+            {
+                FrameStatus = "Frame extraction failed · see Log";
+                AddLog("Error", item.Name, error.Message);
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(frameRequest, request)) frameRequest = null;
+        }
+    }
+
+    private async void RequestProjection()
+    {
+        if (closed || currentFrame is not { } result) return;
+        renderRequest?.Cancel();
+        using var request = new CancellationTokenSource();
+        renderRequest = request;
+        var token = request.Token;
+        try
+        {
+            await Task.Delay(40, token);
+            var transform = CurrentTransform();
+            var adapter = ChosenAdapter;
+            var projected = result.RetainedOnGpu
+                ? await reader.ProjectRetainedAsync(result, transform, 960, 540, token)
+                : await Task.Run(() => DrawFrame(result.Frame, transform, adapter, token), token);
+            if (token.IsCancellationRequested || closed || !ReferenceEquals(currentFrame, result)) return;
+            ProjectedFrame = ToBitmap(projected);
+            RenderStatus = result.RetainedOnGpu ? "D3D11 HLSL · GPU surface → preview" : "D3D11 HLSL · BGRA upload";
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            if (!token.IsCancellationRequested && !closed)
+            {
+                ProjectedFrame = null;
+                RenderStatus = "Unavailable · see Log";
+                AddLog("Error", "Direct3D 11", error.Message);
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(renderRequest, request)) renderRequest = null;
+        }
+    }
+
+    private VrTransform CurrentTransform()
+    {
+        var tags = currentFrame!.Metadata.Video.Tags;
+        var stereo = tags.GetValueOrDefault("stereo_layout_code");
+        var eye = Correction.Eye switch
+        {
+            "Left" => StereoEye.Left,
+            "Right" => StereoEye.Right,
+            "Auto" when stereo == "1" => StereoEye.Left,
+            _ => StereoEye.None
+        };
+        var projection = Correction.Projection switch
+        {
+            "Fisheye 180°" => VrProjection.EquidistantFisheye180,
+            "Equirectangular 180°" => VrProjection.Equirectangular180,
+            _ => VrProjection.None
+        };
+        // The spherical enum alone does not establish the angular coverage of an equirectangular stream.
+        return new(eye, projection, Math.Clamp(Correction.Fov, 20, 150), Correction.Yaw, Correction.Pitch, Correction.Roll);
+    }
+
+    private BgraFrame DrawFrame(BgraFrame frame, VrTransform transform, GpuAdapter? adapter, CancellationToken token)
+    {
+        renderGate.Wait(token);
+        try
+        {
+            if (renderer is null || renderAdapter != adapter)
+            {
+                renderer?.Dispose();
+                renderer = null;
+                uploaded = null;
+                renderer = new D3D11VrRenderer(adapter);
+                renderAdapter = adapter;
+            }
+            if (!ReferenceEquals(uploaded, frame))
+            {
+                renderer.Upload(frame);
+                uploaded = frame;
+            }
+            try { return renderer.Render(transform, 960, 540); }
+            catch
+            {
+                renderer.Dispose();
+                renderer = null;
+                uploaded = null;
+                throw;
+            }
+        }
+        finally { renderGate.Release(); }
+    }
+
+    private static BitmapSource ToBitmap(BgraFrame frame)
+    {
+        var bitmap = BitmapSource.Create(frame.Width, frame.Height, 96, 96, PixelFormats.Bgra32, null, frame.Pixels, frame.Stride);
+        bitmap.Freeze();
+        return bitmap;
+    }
+
+    internal async Task CloseMediaAsync()
+    {
+        closed = true;
+        FfmpegRuntime.Message -= OnNativeLog;
+        frameRequest?.Cancel();
+        renderRequest?.Cancel();
+        scanCancellation?.Cancel();
+        await reader.DisposeAsync();
+        await renderGate.WaitAsync();
+        try { renderer?.Dispose(); }
+        finally { renderGate.Release(); }
+    }
+}

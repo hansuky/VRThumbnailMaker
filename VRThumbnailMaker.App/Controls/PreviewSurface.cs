@@ -16,12 +16,15 @@ public sealed class PreviewSurface : FrameworkElement
         typeof(PreviewSurface), new PropertyMetadata(null));
     public static readonly DependencyProperty DurationProperty = DependencyProperty.Register(nameof(Duration), typeof(double),
         typeof(PreviewSurface), new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly DependencyProperty FrameProperty = DependencyProperty.Register(nameof(Frame), typeof(ImageSource),
+        typeof(PreviewSurface), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
     private Point? dragStart;
 
     public OutputOption? Output { get => (OutputOption?)GetValue(OutputProperty); set => SetValue(OutputProperty, value); }
     public bool Sample { get => (bool)GetValue(SampleProperty); set => SetValue(SampleProperty, value); }
     public VrOptions? Correction { get => (VrOptions?)GetValue(CorrectionProperty); set => SetValue(CorrectionProperty, value); }
     public double Duration { get => (double)GetValue(DurationProperty); set => SetValue(DurationProperty, value); }
+    public ImageSource? Frame { get => (ImageSource?)GetValue(FrameProperty); set => SetValue(FrameProperty, value); }
     public bool Stereo { get; set; }
 
     private static void ObserveOutput(DependencyObject sender, DependencyPropertyChangedEventArgs args)
@@ -45,7 +48,14 @@ public sealed class PreviewSurface : FrameworkElement
             DrawOutput(drawing, bounds, output);
             return;
         }
-        if (Sample && Stereo)
+        if (Frame is { } actual)
+        {
+            var aspect = actual.Width / actual.Height;
+            var width = Math.Min(bounds.Width, bounds.Height * aspect);
+            var height = width / aspect;
+            drawing.DrawImage(actual, new Rect((bounds.Width - width) / 2, (bounds.Height - height) / 2, width, height));
+        }
+        else if (Sample && Stereo)
         {
             var radius = Math.Min(bounds.Width / 4.6, bounds.Height / 2.4);
             foreach (var x in new[] { bounds.Width / 4, bounds.Width * 3 / 4 })

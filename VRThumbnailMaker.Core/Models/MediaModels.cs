@@ -1,0 +1,33 @@
+namespace VRThumbnailMaker.Core.Models;
+
+public enum DecodeBackend { Cpu, Nvdec, D3D11Va, QuickSync }
+public enum FrameSeekMode { Keyframe, AtOrAfter }
+public enum StereoEye { None, Left, Right }
+public enum VrProjection { None, Equirectangular180, EquidistantFisheye180 }
+
+public sealed record GpuAdapter(int Index, string Name, uint VendorId, uint DeviceId, long DedicatedBytes, ulong Luid)
+{
+    public IReadOnlyList<DecodeBackend> PreferredBackends => VendorId switch
+    {
+        0x10DE => [DecodeBackend.Nvdec, DecodeBackend.D3D11Va, DecodeBackend.Cpu],
+        0x8086 => [DecodeBackend.QuickSync, DecodeBackend.D3D11Va, DecodeBackend.Cpu],
+        _ => [DecodeBackend.D3D11Va, DecodeBackend.Cpu]
+    };
+}
+
+public sealed record MediaStream(int Index, string Kind, string Codec, string? Profile, int Width, int Height,
+    double FramesPerSecond, long BitRate, string? PixelFormat, int BitDepth, string? ColorSpace, string? ColorRange,
+    int SampleRate, int Channels, double? Rotation, IReadOnlyDictionary<string, string> Tags);
+
+public sealed record VideoMetadata(string Path, long FileSize, TimeSpan? Duration, long BitRate, int VideoStreamIndex,
+    IReadOnlyList<MediaStream> Streams, IReadOnlyDictionary<string, string> Tags)
+{
+    public MediaStream Video => Streams.Single(stream => stream.Index == VideoStreamIndex);
+}
+
+public sealed record BgraFrame(int Width, int Height, TimeSpan Timestamp, byte[] Pixels)
+{
+    public int Stride => checked(Width * 4);
+}
+
+public sealed record VrTransform(StereoEye Eye, VrProjection Projection, double HorizontalFov, double Yaw, double Pitch, double Roll);

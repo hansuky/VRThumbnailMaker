@@ -55,9 +55,10 @@ public sealed partial class WorkspaceViewModel : ObservableObject
     public OutputOption CurrentOutput => Settings.Outputs[ActiveOutputIndex];
     private int ActiveOutputIndex => Math.Clamp(OutputTab, 0, Settings.Outputs.Length - 1);
     public string Position => TimeSpan.FromSeconds(Seek).ToString(@"mm\:ss\.fff");
-    public double Duration => SelectedMedia?.Duration ?? 0;
-    public string DurationText => SelectedMedia?.Sample == true ? TimeSpan.FromSeconds(Duration).ToString(@"mm\:ss") + " · sample" : "—";
-    public string PreviewLabel => SelectedMedia?.Sample == true ? "ILLUSTRATED SAMPLE · ENGINE OFFLINE" : "FRAME ENGINE OFFLINE";
+    public double Duration => currentFrame?.Metadata.Duration?.TotalSeconds ?? SelectedMedia?.Duration ?? 0;
+    public string DurationText => Duration <= 0 ? "—" : TimeSpan.FromSeconds(Duration).ToString(@"hh\:mm\:ss") +
+        (SelectedMedia?.Sample == true ? " · sample" : "");
+    public string PreviewLabel => SelectedMedia?.Sample == true ? "ILLUSTRATED SAMPLE" : FrameStatus;
     public string SampleSource => SelectedMedia?.Path ?? DefaultSample;
     public string? LibraryRoot => SelectedMedia is null ? null : libraryRoot;
     public const string DefaultSample = @"C:\Sample Media\Alpine\Alpine Lake.mp4";
@@ -65,7 +66,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
     public WorkspaceViewModel()
     {
         settings = UserSettings.Load(out var error);
-        Correction.PropertyChanged += (_, _) => RefreshPlan();
+        Correction.PropertyChanged += (_, _) => { RefreshPlan(); RequestProjection(); };
         AttachOutputs();
         Media =
         [
@@ -80,7 +81,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
         Folders.Add(new(@"C:\Sample Media\Alpine", false));
         Folders.Add(new(@"\\NAS\VR180", true));
         SelectedMedia = Media[0];
-        AddLog("Info", "Workspace", "Sample library loaded. Media and batch engines are offline.");
+        AddLog("Info", "Workspace", "Sample library loaded. Continuous playback and batch processing are offline.");
         if (error is not null) AddLog("Error", "Settings", error);
     }
 
@@ -110,6 +111,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject
         OnPropertyChanged(nameof(CurrentOutput));
         RefreshCorrection();
         RefreshPlan();
+        ClearFrame();
+        RequestFrame(immediate: true);
         Status = "Settings saved";
         AddLog("Info", "Settings", Status);
     }
@@ -118,7 +121,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject
     partial void OnFilterChanged(string value) => MediaView.Refresh();
     partial void OnLogQueryChanged(string value) => LogView.Refresh();
     partial void OnLevelChanged(string value) => LogView.Refresh();
-    partial void OnSeekChanged(double value) => OnPropertyChanged(nameof(Position));
+    partial void OnSeekChanged(double value)
+    {
+        OnPropertyChanged(nameof(Position));
+        RequestFrame();
+    }
     partial void OnOutputTabChanged(int value)
     {
         OnPropertyChanged(nameof(CurrentOutput));
@@ -127,12 +134,15 @@ public sealed partial class WorkspaceViewModel : ObservableObject
 
     partial void OnSelectedMediaChanged(MediaItem? value)
     {
+        ClearFrame();
+        FrameStatus = mediaReady ? "Select a video" : VideoProcessingStatus;
         Seek = 0;
         OnPropertyChanged(nameof(Duration));
         OnPropertyChanged(nameof(DurationText));
         OnPropertyChanged(nameof(PreviewLabel));
         RefreshCorrection();
         RefreshPlan();
+        RequestFrame(immediate: true);
     }
 
     private void RefreshCorrection()
@@ -434,6 +444,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject
         }
     }
 
-    private void AddLog(string severity, string subject, string message) =>
+    private void AddLog(string severity, string subject, string message)
+    {
         Logs.Insert(0, new(DateTime.Now.ToString("HH:mm:ss"), severity, subject, message));
+        if (Logs.Count > 1000) Logs.RemoveAt(Logs.Count - 1);
+    }
 }

@@ -48,7 +48,9 @@
             <WrapPanel>
                 <ProgressBar Width="96" Height="6" Value="0" Margin="0,0,8,0" ToolTip="No tasks running"/>
                 <TextBlock Text="{Binding Status}" Margin="0,0,17,0"/>
-                <TextBlock Text="CPU —  GPU —  VRAM —  Video Decode —  Network —  Decoder —  Renderer —  ·  Monitoring offline" Style="{StaticResource Muted}" TextWrapping="Wrap"/>
+                <TextBlock Text="CPU —  GPU —  VRAM —  Video Decode —  Network —" Style="{StaticResource Muted}" Margin="0,0,10,0"/>
+                <TextBlock Text="{Binding DecoderStatus, StringFormat='Decoder · {0}'}" Style="{StaticResource Muted}" Margin="0,0,10,0"/>
+                <TextBlock Text="{Binding RenderStatus, StringFormat='Renderer · {0}'}" Style="{StaticResource Muted}"/>
             </WrapPanel>
         </Border>
         <Grid>
@@ -106,10 +108,10 @@
  <DockPanel>
   <DockPanel DockPanel.Dock="Top" Margin="8,3">
    <Button DockPanel.Dock="Right" Content="⛶" Command="{Binding ExpandSourceCommand}" ToolTip="Expand SOURCE · SBS" Padding="7,2"/>
-   <TextBlock Text="SOURCE · SBS" FontWeight="SemiBold"/>
+   <TextBlock Text="{Binding SourceHeading}" FontWeight="SemiBold"/>
   </DockPanel>
   <Grid>
-   <c:PreviewSurface Sample="{Binding SelectedMedia.Sample, FallbackValue=False}" Stereo="True"/>
+   <c:PreviewSurface Sample="{Binding SelectedMedia.Sample, FallbackValue=False}" Stereo="True" Frame="{Binding SourceFrame}"/>
    <Border Background="#D21C2128" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="9" Padding="7,4" IsHitTestVisible="False">
     <TextBlock Text="{Binding PreviewLabel}" Style="{StaticResource Muted}"/>
    </Border>
@@ -125,7 +127,7 @@
    <TextBlock Text="CORRECTED" FontWeight="SemiBold"/>
   </DockPanel>
   <Grid>
-   <c:PreviewSurface Sample="{Binding SelectedMedia.Sample, FallbackValue=False}" Correction="{Binding Correction}"/>
+   <c:PreviewSurface Sample="{Binding SelectedMedia.Sample, FallbackValue=False}" Correction="{Binding Correction}" Frame="{Binding ProjectedFrame}"/>
    <Border Background="#D21C2128" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="9" Padding="7,4" IsHitTestVisible="False">
     <TextBlock Text="{Binding PreviewLabel}" Style="{StaticResource Muted}"/>
    </Border>
@@ -133,7 +135,7 @@
  </DockPanel>
 </Border>
                         <DockPanel Grid.Row="3" Margin="0,8,0,0">
-                            <Button Content="▶ Play" IsEnabled="False" ToolTip="Engine offline" ToolTipService.ShowOnDisabled="True"/><Button Content="Ⅱ Pause" IsEnabled="False" ToolTip="Engine offline" ToolTipService.ShowOnDisabled="True"/>
+                            <Button Content="▶ Play" IsEnabled="False" ToolTip="Continuous playback is reserved for Phase 4" ToolTipService.ShowOnDisabled="True"/><Button Content="Ⅱ Pause" IsEnabled="False" ToolTip="Continuous playback is reserved for Phase 4" ToolTipService.ShowOnDisabled="True"/>
                             <TextBlock DockPanel.Dock="Right" Text="{Binding DurationText}" Margin="8,0,0,0"/>
                             <TextBlock Text="{Binding Position}" Margin="5,0"/>
                             <Slider Minimum="0" Maximum="{Binding Duration}" Value="{Binding Seek}" VerticalAlignment="Center" AutomationProperties.Name="Seek position"/>
@@ -210,7 +212,8 @@
                         <ContentControl.Style><Style TargetType="ContentControl">
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding Tab}" Value="0"><Setter Property="ContentTemplate"><Setter.Value><DataTemplate><StackPanel Margin="11"><TextBlock Text="VR Correction" Style="{StaticResource Heading}"/>
-                                    <TextBlock Text="Engine offline · controls available" Style="{StaticResource Muted}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding VideoProcessingStatus}" Style="{StaticResource Muted}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding MediaDetails}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                                     <ContentControl Content="{Binding Correction}" ContentTemplate="{StaticResource VrFields}" Margin="0,13,0,3"/>
                                     <TextBlock Text="Drag to adjust yaw and pitch · wheel to adjust FOV" Style="{StaticResource Muted}" TextWrapping="Wrap"/>
                                     <Button Content="Reset" Command="{Binding ResetVrCommand}" Margin="0,9,0,13"/>

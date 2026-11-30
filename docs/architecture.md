@@ -32,7 +32,7 @@ UNC와 매핑 드라이브는 Windows 파일 시스템에서 읽는다. FFmpeg �
 
 ## 네이티브 배포와 검증
 
-Phase 1은 솔루션의 패키지 복원과 빌드, SQLite x64 메모리 데이터베이스 연결을 검증한다. Phase 3에서 FFmpeg.AutoGen 7.1 계열에 맞는 Windows x64 FFmpeg 공유 DLL, 심볼과 실제 기능, libwebp 인코딩, GPU 경로와 UNC 직접 탐색을 검증한다. SQLite는 Microsoft.Data.Sqlite.Core와 명시적으로 참조한 SQLitePCLRaw 번들을 사용한다. 이 구성은 기본 번들의 네이티브 간접 의존성에 보고된 취약점을 피한다.
+Phase 1은 솔루션의 패키지 복원과 빌드, SQLite x64 메모리 데이터베이스 연결을 검증했다. Phase 3은 FFmpeg 7.1.x 공유 DLL 로딩, 영상 탐색, RTX 5060 Ti 하드웨어 디코딩, GPU 프레임 전달과 HLSL, libwebp 인코딩을 연결했다. 설치 방법, 투영 좌표계, WPF 표시 경로, 로컬·UNC 테스트 재현은 [네이티브 미디어 검증](native-media.md)에 기록한다. SQLite는 Microsoft.Data.Sqlite.Core와 명시적으로 참조한 SQLitePCLRaw 번들을 사용한다.
 
 FFmpeg의 라이선스는 빌드 옵션 및 포함 라이브러리에 따라 달라진다. 배포 후보의 구성 플래그와 구성요소별 라이선스를 확인하고, LGPL 동적 링크 빌드를 우선 검토한다. FFmpeg와 libwebp 배포 버전, 출처, 고지, 소스 제공 방식은 네이티브 검증 결과를 바탕으로 확정한다.
 

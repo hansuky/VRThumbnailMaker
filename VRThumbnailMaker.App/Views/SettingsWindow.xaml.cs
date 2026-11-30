@@ -15,8 +15,9 @@ public partial class SettingsWindow : Window
 
     public string[] Tokens => NamingRule.Tokens;
     public string ExampleSource => workspace.SampleSource;
-    public string[] AccelerationModes { get; } = ["Automatic", "NVDEC", "D3D11VA", "Quick Sync", "CPU"];
-    public string[] GpuOptions { get; } = ["Automatic adapter", "Adapter 0", "Adapter 1", "Adapter 2", "Adapter 3"];
+    public string[] AccelerationModes { get; }
+    public string[] GpuOptions { get; }
+    public string VideoProcessingStatus => workspace.VideoProcessingStatus;
     public string[] StorageModes { get; } = ["Same as source", "Subfolder inside source", "Separate output folder"];
     public string[] CollisionPolicies { get; } = ["Skip", "Overwrite", "Rename", "Ask"];
 
@@ -24,6 +25,23 @@ public partial class SettingsWindow : Window
     {
         this.workspace = workspace;
         draft = workspace.Settings.Copy();
+        GpuOptions = ["Automatic adapter", .. workspace.Adapters.Select(WorkspaceViewModel.AdapterLabel)];
+        AccelerationModes = ["Automatic", .. workspace.DecoderCapabilities.Where(capability => capability.DeviceReady)
+            .Select(capability => capability.Backend switch
+            {
+                Core.Models.DecodeBackend.Nvdec => "NVDEC",
+                Core.Models.DecodeBackend.D3D11Va => "D3D11VA",
+                Core.Models.DecodeBackend.QuickSync => "Quick Sync",
+                _ => "CPU"
+            }).Distinct(), "CPU"];
+        if (!AccelerationModes.Contains(draft.Acceleration))
+            AccelerationModes = [.. AccelerationModes, draft.Acceleration];
+        if (!GpuOptions.Contains(draft.Gpu))
+        {
+            var migrated = workspace.Adapters.FirstOrDefault(adapter => draft.Gpu == $"Adapter {adapter.Index}");
+            if (migrated is null) GpuOptions = [.. GpuOptions, draft.Gpu];
+            else draft.Gpu = WorkspaceViewModel.AdapterLabel(migrated);
+        }
         InitializeComponent();
         DataContext = draft;
         draft.PropertyChanged += (_, _) => Refresh();
