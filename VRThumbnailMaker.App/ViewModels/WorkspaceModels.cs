@@ -1,0 +1,134 @@
+using System.IO;
+using System.Text.RegularExpressions;
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace VRThumbnailMaker.App.ViewModels;
+
+public sealed partial class MediaItem(string path, string details, bool sample = false, double duration = 0) : ObservableObject
+{
+    public string Path { get; } = path;
+    public bool Sample { get; } = sample;
+    public double Duration { get; } = duration;
+    public string Name => System.IO.Path.GetFileName(Path);
+    [ObservableProperty] private string details = details;
+    [ObservableProperty] private string outputStatus = sample ? "Sample · no output" : "Output check pending";
+}
+
+public sealed record LibraryFolder(string Path, bool Network, bool IsChild = false)
+{
+    public System.Collections.ObjectModel.ObservableCollection<LibraryFolder> Children { get; } = [];
+    public string Label => IsChild ? System.IO.Path.GetFileName(Path) : $"{(Network ? "Network" : "Local")}  ·  {Path}";
+}
+
+public sealed record QueueOutput(string Label, string Path, OutputOption Settings)
+{
+    public string Status => "Waiting";
+    public int Progress => 0;
+}
+
+public sealed record QueueItem(string Source, bool Sample, IReadOnlyList<QueueOutput> Outputs, VrOptions Correction, string Collision)
+{
+    public string Name => Path.GetFileName(Source);
+    public string Status => Sample ? "Sample · not started" : "Waiting · engine offline";
+    public int Progress => 0;
+}
+
+public sealed record LogEntry(string Time, string Level, string Subject, string Message);
+
+public sealed partial class VrOptions : ObservableObject
+{
+    [ObservableProperty] private string eye = "Auto";
+    [ObservableProperty] private string projection = "Auto";
+    [ObservableProperty] private double fov = 90;
+    [ObservableProperty] private double yaw;
+    [ObservableProperty] private double pitch;
+    [ObservableProperty] private double roll;
+
+    public static string[] Eyes { get; } = ["Auto", "Left", "Right", "None"];
+    public static string[] Projections { get; } = ["Auto", "Fisheye 180°", "Equirectangular 180°", "None"];
+
+    public VrOptions Copy() => new() { Eye = Eye, Projection = Projection, Fov = Fov, Yaw = Yaw, Pitch = Pitch, Roll = Roll };
+
+    public void Load(VrOptions source)
+    {
+        Eye = source.Eye;
+        Projection = source.Projection;
+        Fov = source.Fov;
+        Yaw = source.Yaw;
+        Pitch = source.Pitch;
+        Roll = source.Roll;
+    }
+}
+
+public sealed partial class OutputOption : ObservableObject
+{
+    public string Title { get; init; } = "";
+    public string Type { get; init; } = "";
+    public string Extension => Type == "sheet" ? "jpg" : "webp";
+    public bool IsGrid => Type is "sheet" or "grid";
+    public bool IsSlideshow => Type == "slideshow";
+    public bool IsClip => Type == "preview";
+    public bool HasFps => Type is "preview" or "grid";
+    public bool IsGridAnimation => Type == "grid";
+    public bool IsAnimated => Type != "sheet";
+    [ObservableProperty] private bool enabled;
+    [ObservableProperty] private int cols = 4;
+    [ObservableProperty] private int rows = 3;
+    [ObservableProperty] private int width = 1920;
+    [ObservableProperty] private int height = 1080;
+    [ObservableProperty] private string aspect = "16:9";
+    [ObservableProperty] private int gap = 4;
+    [ObservableProperty] private string background = "#101318";
+    [ObservableProperty] private bool timestamps = true;
+    [ObservableProperty] private bool videoInfo;
+    [ObservableProperty] private int quality = 90;
+    [ObservableProperty] private int fps = 12;
+    [ObservableProperty] private int sceneMilliseconds = 1000;
+    [ObservableProperty] private double clipSeconds = 2;
+    [ObservableProperty] private int clipCount = 4;
+    [ObservableProperty] private double motionSeconds = 3;
+    [ObservableProperty] private bool loop = true;
+}
+
+public sealed partial class NamingRule : ObservableObject
+{
+    public string Title { get; init; } = "";
+    [ObservableProperty] private string pattern = "";
+    [ObservableProperty] [property: System.Text.Json.Serialization.JsonIgnore] private string preview = "";
+
+    public static NamingRule[] Defaults() =>
+    [
+        new() { Title = "A · Contact Sheet", Pattern = "{filename}.jpg" },
+        new() { Title = "B · Scene WebP", Pattern = "{filename}.slideshow.webp" },
+        new() { Title = "C · Clip WebP", Pattern = "{filename}.preview.webp" },
+        new() { Title = "D · Motion Grid", Pattern = "{filename}.grid.webp" }
+    ];
+
+    public static string[] Tokens { get; } = ["filename", "type", "cols", "rows", "width", "height", "eye", "fov", "fps", "date", "ext"];
+
+    public string Resolve(string source, OutputOption output, VrOptions vr)
+    {
+        Dictionary<string, string?> values = new(StringComparer.Ordinal)
+        {
+            ["filename"] = Path.GetFileNameWithoutExtension(source),
+            ["type"] = output.Type, ["ext"] = output.Extension,
+            ["cols"] = output.IsGrid ? output.Cols.ToString() : null,
+            ["rows"] = output.IsGrid ? output.Rows.ToString() : null,
+            ["width"] = output.Width.ToString(), ["height"] = output.Height.ToString(),
+            ["eye"] = vr.Eye.ToLowerInvariant(), ["fov"] = FormattableString.Invariant($"{vr.Fov:0.#}"),
+            ["fps"] = output.HasFps ? output.Fps.ToString() : null,
+            ["date"] = DateTime.Today.ToString("yyyy-MM-dd")
+        };
+
+        var result = Regex.Replace(Pattern, @"\{([^{}]+)\}", match =>
+            values.TryGetValue(match.Groups[1].Value, out var value) && value is not null
+                ? value : throw new ArgumentException($"Unavailable variable: {match.Value}"));
+        if (result.Length is < 1 or > 255 || result.EndsWith('.') || result.EndsWith(' ') ||
+            result.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || result.Contains('{') || result.Contains('}') ||
+            Regex.IsMatch(result.Split('.')[0].TrimEnd(), @"^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])$", RegexOptions.IgnoreCase))
+            throw new ArgumentException("Invalid Windows filename.");
+        if (!Path.GetExtension(result).Equals("." + output.Extension, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException($"Expected .{output.Extension} extension.");
+        return result;
+    }
+}

@@ -1,0 +1,75 @@
+<Window x:Class="VRThumbnailMaker.App.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="VR Thumbnail Maker — Settings" Width="1040" Height="655" MinWidth="800" MinHeight="470"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <DockPanel Background="{StaticResource WindowBrush}">
+        <Border DockPanel.Dock="Bottom" Padding="11,9" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="Cancel" IsCancel="True"/>
+                    <Button x:Name="SaveButton" Content="Save Settings" IsDefault="True" Style="{StaticResource Primary}" Click="SaveSettings"/>
+                </StackPanel>
+                <TextBlock x:Name="ValidationMessage" TextWrapping="Wrap" Foreground="#F2BB71" Margin="1,0,10,0"/>
+            </DockPanel>
+        </Border>
+        <TabControl TabStripPlacement="Left">
+            <TabControl.ItemContainerStyle>
+                <Style TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}"><Setter Property="MinWidth" Value="154"/><Setter Property="Padding" Value="12,10"/></Style>
+            </TabControl.ItemContainerStyle>
+            <TabItem Header="General"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="20,14"><TextBlock Text="General" Style="{StaticResource Heading}" FontSize="20" Margin="0,0,0,16"/><TextBlock Text="Theme · Dark" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,9"/> <CheckBox Content="Include subfolders by default" IsChecked="{Binding IncludeSubfolders}" Margin="0,0,0,9"/></StackPanel></ScrollViewer></TabItem>
+            <TabItem Header="Video Processing"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="20,14"><TextBlock Text="Video Processing" Style="{StaticResource Heading}" FontSize="20" Margin="0,0,0,16"/><DockPanel Margin="0,0,0,9"><TextBlock DockPanel.Dock="Left" Width="181" Text="Hardware acceleration"/><ComboBox ItemsSource="{Binding AccelerationModes, RelativeSource={RelativeSource AncestorType=Window}}" SelectedItem="{Binding Acceleration}"/></DockPanel>
+                <DockPanel Margin="0,0,0,9"><TextBlock DockPanel.Dock="Left" Width="181" Text="GPU adapter"/><ComboBox ItemsSource="{Binding GpuOptions, RelativeSource={RelativeSource AncestorType=Window}}" SelectedItem="{Binding Gpu}"/></DockPanel><CheckBox Content="Allow CPU fallback" IsChecked="{Binding CpuFallback}" Margin="0,0,0,9"/><DockPanel Margin="0,0,0,9"><TextBlock DockPanel.Dock="Left" Width="181" Text="Concurrent jobs"/><TextBox Text="{Binding Concurrency, UpdateSourceTrigger=PropertyChanged}"/></DockPanel>
+                <TextBlock Text="Automatic NVIDIA preference · NVDEC → D3D11VA → CPU. Adapter enumeration and decoder probing are offline." Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,9"/></StackPanel></ScrollViewer></TabItem>
+            <TabItem Header="VR Defaults"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="20,14"><TextBlock Text="VR Defaults" Style="{StaticResource Heading}" FontSize="20" Margin="0,0,0,16"/><ContentControl Width="405" HorizontalAlignment="Left" Content="{Binding Vr}" ContentTemplate="{StaticResource VrFields}"/></StackPanel></ScrollViewer></TabItem>
+            <TabItem Header="Output Defaults"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="20,14"><TextBlock Text="Output Defaults" Style="{StaticResource Heading}" FontSize="20" Margin="0,0,0,16"/><ListBox x:Name="DefaultOutputs" ItemsSource="{Binding Outputs}" DisplayMemberPath="Title" SelectedIndex="0" MaxHeight="130" Margin="0,0,0,10"/>
+                <CheckBox Content="Enable selected output by default" IsChecked="{Binding SelectedItem.Enabled, ElementName=DefaultOutputs}"/>
+                <ContentControl Width="432" HorizontalAlignment="Left" Content="{Binding SelectedItem, ElementName=DefaultOutputs}" ContentTemplate="{StaticResource OutputFields}" Margin="0,10,0,0"/></StackPanel></ScrollViewer></TabItem>
+            <TabItem Header="File Naming"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="20,14"><TextBlock Text="File Naming" Style="{StaticResource Heading}" FontSize="20" Margin="0,0,0,16"/><Grid Margin="0,0,0,7">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="137"/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                    <TextBlock Text="Output type" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="1" Text="Filename pattern" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="2" Text="Live preview" FontWeight="SemiBold"/>
+                </Grid>
+                <ItemsControl ItemsSource="{Binding Rules}"><ItemsControl.ItemTemplate><DataTemplate>
+                    <Grid Margin="0,0,0,7">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="137"/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Title}"/>
+                        <TextBox Grid.Column="1" Margin="0,0,8,0" Text="{Binding Pattern, UpdateSourceTrigger=PropertyChanged}" GotKeyboardFocus="RememberPattern"/>
+                        <TextBox Grid.Column="2" Text="{Binding Preview, Mode=OneWay}" IsReadOnly="True" AutomationProperties.Name="Live filename preview"/>
+                    </Grid>
+                </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                <TextBlock Text="Select a pattern field, then choose a variable to insert. Type suffixes directly in the field." Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,9"/>
+                <ItemsControl ItemsSource="{Binding Tokens, RelativeSource={RelativeSource AncestorType=Window}}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate><DataTemplate><Button Content="{Binding}" Tag="{Binding}" Click="InsertToken" Margin="0,0,5,5"/></DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding ExampleSource, RelativeSource={RelativeSource AncestorType=Window}}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,10,0,8"/>
+                <Button Content="Restore Defaults" Click="RestoreNaming" HorizontalAlignment="Right"/></StackPanel></ScrollViewer></TabItem>
+            <TabItem Header="Storage"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="20,14"><TextBlock Text="Storage" Style="{StaticResource Heading}" FontSize="20" Margin="0,0,0,16"/><DockPanel Margin="0,0,0,9"><TextBlock DockPanel.Dock="Left" Width="181" Text="Output location"/><ComboBox ItemsSource="{Binding StorageModes, RelativeSource={RelativeSource AncestorType=Window}}" SelectedItem="{Binding StorageMode}"/></DockPanel>
+                <Grid>
+                    <StackPanel>
+                        <StackPanel.Style><Style TargetType="StackPanel"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding StorageMode}" Value="Subfolder inside source"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+                        <DockPanel Margin="0,0,0,9"><TextBlock DockPanel.Dock="Left" Width="181" Text="Subfolder name"/><TextBox Text="{Binding Subfolder, UpdateSourceTrigger=PropertyChanged}"/></DockPanel>
+                    </StackPanel>
+                    <StackPanel>
+                        <StackPanel.Style><Style TargetType="StackPanel"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding StorageMode}" Value="Separate output folder"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+                        <DockPanel Margin="0,0,0,9">
+                            <Button DockPanel.Dock="Right" Content="Browse…" Click="BrowseStorage" Margin="7,0,0,0"/>
+                            <TextBlock DockPanel.Dock="Left" Text="Local or UNC folder" Width="181"/>
+                            <TextBox Text="{Binding OutputFolder, UpdateSourceTrigger=PropertyChanged}"/>
+                        </DockPanel>
+                        <CheckBox Content="Preserve relative folder structure" IsChecked="{Binding PreserveStructure}" Margin="0,0,0,9"/>
+                    </StackPanel>
+                </Grid>
+                <DockPanel Margin="0,0,0,9"><TextBlock DockPanel.Dock="Left" Width="181" Text="Existing file policy"/><ComboBox ItemsSource="{Binding CollisionPolicies, RelativeSource={RelativeSource AncestorType=Window}}" SelectedItem="{Binding Collision}"/></DockPanel>
+                <TextBlock Text="Resolved destination" Style="{StaticResource Heading}"/>
+                <TextBlock x:Name="StoragePreview" TextWrapping="Wrap" Style="{StaticResource Muted}"/></StackPanel></ScrollViewer></TabItem>
+            <TabItem Header="Network"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="20,14"><TextBlock Text="Network" Style="{StaticResource Heading}" FontSize="20" Margin="0,0,0,16"/><TextBlock Text="Source mode · Direct network reads. Timeout and retry settings are available to the future media worker." Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,9"/>
+                <DockPanel Margin="0,0,0,9"><TextBlock DockPanel.Dock="Left" Width="181" Text="Timeout (seconds)"/><TextBox Text="{Binding TimeoutSeconds, UpdateSourceTrigger=PropertyChanged}"/></DockPanel><DockPanel Margin="0,0,0,9"><TextBlock DockPanel.Dock="Left" Width="181" Text="Retry attempts"/><TextBox Text="{Binding Retries, UpdateSourceTrigger=PropertyChanged}"/></DockPanel><DockPanel Margin="0,0,0,9"><TextBlock DockPanel.Dock="Left" Width="181" Text="Retry delay (seconds)"/><TextBox Text="{Binding RetryDelay, UpdateSourceTrigger=PropertyChanged}"/></DockPanel><DockPanel Margin="0,0,0,9"><TextBlock DockPanel.Dock="Left" Width="181" Text="Concurrent network reads"/><TextBox Text="{Binding NetworkConcurrency, UpdateSourceTrigger=PropertyChanged}"/></DockPanel></StackPanel></ScrollViewer></TabItem>
+            <TabItem Header="Cache"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="20,14"><TextBlock Text="Cache" Style="{StaticResource Heading}" FontSize="20" Margin="0,0,0,16"/><CheckBox Content="Enable cache" IsChecked="{Binding CacheEnabled}" Margin="0,0,0,9"/><DockPanel Margin="0,0,0,9"><TextBlock DockPanel.Dock="Left" Width="181" Text="Cache folder"/><TextBox Text="{Binding CachePath, UpdateSourceTrigger=PropertyChanged}"/></DockPanel><DockPanel Margin="0,0,0,9"><TextBlock DockPanel.Dock="Left" Width="181" Text="Maximum size (MB)"/><TextBox Text="{Binding CacheMegabytes, UpdateSourceTrigger=PropertyChanged}"/></DockPanel>
+                <Button Content="Clear cache" IsEnabled="False" HorizontalAlignment="Left"/>
+                <TextBlock Text="Cache service offline. Only metadata, list thumbnails, and processed frames are eligible." Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,9"/></StackPanel></ScrollViewer></TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>
