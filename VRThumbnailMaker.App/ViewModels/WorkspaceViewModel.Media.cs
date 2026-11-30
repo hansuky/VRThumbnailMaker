@@ -101,6 +101,7 @@ public sealed partial class WorkspaceViewModel
         frameRequest?.Cancel();
         renderRequest?.Cancel();
         currentFrame = null;
+        OnPropertyChanged(nameof(ViewportTransform));
         SourceFrame = null;
         ProjectedFrame = null;
         DecoderStatus = "—";
@@ -140,10 +141,11 @@ public sealed partial class WorkspaceViewModel
                 message => PostMediaLog("Info", "Decoder fallback", message), token);
             if (token.IsCancellationRequested || closed || item != SelectedMedia) return;
             currentFrame = result;
+            OnPropertyChanged(nameof(ViewportTransform));
             OnPropertyChanged(nameof(SourceHeading));
             SourceFrame = ToBitmap(result.Frame);
             var stream = result.Metadata.Video;
-            item.Details = $"{stream.Width} × {stream.Height} · {stream.Codec} {stream.BitDepth}-bit · {result.Metadata.Duration:hh\\:mm\\:ss}";
+            item.SetVideoDetails($"{stream.Width} × {stream.Height} · {stream.Codec} {stream.BitDepth}-bit · {result.Metadata.Duration:hh\\:mm\\:ss}");
             var audio = result.Metadata.Streams.Where(value => value.Kind == "AUDIO")
                 .Select(value => $"{value.Codec} {value.Channels}ch {value.SampleRate:N0} Hz");
             MediaDetails = $"{item.Details} · {result.Metadata.FileSize / (1024d * 1024):N1} MiB\n" +
@@ -182,7 +184,7 @@ public sealed partial class WorkspaceViewModel
         try
         {
             await Task.Delay(40, token);
-            var transform = CurrentTransform();
+            var transform = ViewportTransform;
             var adapter = ChosenAdapter;
             var projected = result.RetainedOnGpu
                 ? await reader.ProjectRetainedAsync(result, transform, 960, 540, token)
@@ -207,25 +209,28 @@ public sealed partial class WorkspaceViewModel
         }
     }
 
-    private VrTransform CurrentTransform()
+    public VrTransform ViewportTransform
     {
-        var tags = currentFrame!.Metadata.Video.Tags;
-        var stereo = tags.GetValueOrDefault("stereo_layout_code");
-        var eye = Correction.Eye switch
+        get
         {
-            "Left" => StereoEye.Left,
-            "Right" => StereoEye.Right,
-            "Auto" when stereo == "1" => StereoEye.Left,
-            _ => StereoEye.None
-        };
-        var projection = Correction.Projection switch
-        {
-            "Fisheye 180°" => VrProjection.EquidistantFisheye180,
-            "Equirectangular 180°" => VrProjection.Equirectangular180,
-            _ => VrProjection.None
-        };
-        // The spherical enum alone does not establish the angular coverage of an equirectangular stream.
-        return new(eye, projection, Math.Clamp(Correction.Fov, 20, 150), Correction.Yaw, Correction.Pitch, Correction.Roll);
+            var stereo = currentFrame?.Metadata.Video.Tags.GetValueOrDefault("stereo_layout_code");
+            var eye = Correction.Eye switch
+            {
+                "Left" => StereoEye.Left,
+                "Right" => StereoEye.Right,
+                "Auto" when stereo == "1" => StereoEye.Left,
+                _ => StereoEye.None
+            };
+            var projection = Correction.Projection switch
+            {
+                "Fisheye 180°" => VrProjection.EquidistantFisheye180,
+                "Equirectangular 180°" => VrProjection.Equirectangular180,
+                _ => VrProjection.None
+            };
+            // The spherical enum alone does not establish the angular coverage of an equirectangular stream.
+            return new(eye, projection, Math.Clamp(Correction.Fov, 20, 150), Correction.Yaw, Correction.Pitch, Correction.Roll,
+                Correction.WideView);
+        }
     }
 
     private BgraFrame DrawFrame(BgraFrame frame, VrTransform transform, GpuAdapter? adapter, CancellationToken token)

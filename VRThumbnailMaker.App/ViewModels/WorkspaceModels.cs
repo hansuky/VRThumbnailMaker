@@ -12,6 +12,20 @@ public sealed partial class MediaItem(string path, string details, bool sample =
     public string Name => System.IO.Path.GetFileName(Path);
     [ObservableProperty] private string details = details;
     [ObservableProperty] private string outputStatus = sample ? "Sample · no output" : "Output check pending";
+
+    private bool hasVideoDetails;
+
+    internal void SetFileDetails(string value)
+    {
+        if (!hasVideoDetails)
+            Details = value;
+    }
+
+    internal void SetVideoDetails(string value)
+    {
+        hasVideoDetails = true;
+        Details = value;
+    }
 }
 
 public sealed record LibraryFolder(string Path, bool Network, bool IsChild = false)
@@ -47,12 +61,15 @@ public sealed partial class VrOptions : ObservableObject
     public static string[] Eyes { get; } = ["Auto", "Left", "Right", "None"];
     public static string[] Projections { get; } = ["Auto", "Fisheye 180°", "Equirectangular 180°", "None"];
 
-    public VrOptions Copy() => new() { Eye = Eye, Projection = Projection, Fov = Fov, Yaw = Yaw, Pitch = Pitch, Roll = Roll };
+    [ObservableProperty] private bool wideView;
+
+    public VrOptions Copy() => new() { Eye = Eye, Projection = Projection, Fov = Fov, Yaw = Yaw, Pitch = Pitch, Roll = Roll, WideView = WideView };
 
     public void Load(VrOptions source)
     {
         Eye = source.Eye;
         Projection = source.Projection;
+        WideView = source.WideView;
         Fov = source.Fov;
         Yaw = source.Yaw;
         Pitch = source.Pitch;

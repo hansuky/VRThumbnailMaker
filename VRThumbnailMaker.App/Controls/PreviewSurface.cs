@@ -6,7 +6,7 @@ using VRThumbnailMaker.App.ViewModels;
 
 namespace VRThumbnailMaker.App.Controls;
 
-public sealed class PreviewSurface : FrameworkElement
+public sealed partial class PreviewSurface : FrameworkElement
 {
     public static readonly DependencyProperty OutputProperty = DependencyProperty.Register(nameof(Output), typeof(OutputOption),
         typeof(PreviewSurface), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender, ObserveOutput));
@@ -50,10 +50,9 @@ public sealed class PreviewSurface : FrameworkElement
         }
         if (Frame is { } actual)
         {
-            var aspect = actual.Width / actual.Height;
-            var width = Math.Min(bounds.Width, bounds.Height * aspect);
-            var height = width / aspect;
-            drawing.DrawImage(actual, new Rect((bounds.Width - width) / 2, (bounds.Height - height) / 2, width, height));
+            var region = FrameRegion(actual);
+            drawing.DrawImage(actual, region);
+            DrawViewport(drawing, region);
         }
         else if (Sample && Stereo)
         {
@@ -165,7 +164,9 @@ public sealed class PreviewSurface : FrameworkElement
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         if (Correction is null) return;
-        dragStart = e.GetPosition(this);
+        var point = e.GetPosition(this);
+        if (Viewport is not null && !BeginViewportResize(point) && !MoveViewport(point, clamp: false)) return;
+        dragStart = point;
         CaptureMouse();
         e.Handled = true;
     }
@@ -174,6 +175,12 @@ public sealed class PreviewSurface : FrameworkElement
     {
         if (dragStart is not { } previous || Correction is not { } correction || !IsMouseCaptured) return;
         var current = e.GetPosition(this);
+        if (Viewport is not null)
+        {
+            if (resizingViewport) ResizeViewport(current);
+            else MoveViewport(current, clamp: true);
+            return;
+        }
         correction.Yaw = Math.Clamp(correction.Yaw + (current.X - previous.X) * .35, -180, 180);
         correction.Pitch = Math.Clamp(correction.Pitch - (current.Y - previous.Y) * .35, -90, 90);
         dragStart = current;
@@ -184,7 +191,11 @@ public sealed class PreviewSurface : FrameworkElement
         if (IsMouseCaptured) ReleaseMouseCapture();
     }
 
-    protected override void OnLostMouseCapture(MouseEventArgs e) => dragStart = null;
+    protected override void OnLostMouseCapture(MouseEventArgs e)
+    {
+        dragStart = null;
+        resizingViewport = false;
+    }
 
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {

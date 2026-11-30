@@ -66,7 +66,12 @@ public sealed partial class WorkspaceViewModel : ObservableObject
     public WorkspaceViewModel()
     {
         settings = UserSettings.Load(out var error);
-        Correction.PropertyChanged += (_, _) => { RefreshPlan(); RequestProjection(); };
+        Correction.PropertyChanged += (_, _) =>
+        {
+            RefreshPlan();
+            OnPropertyChanged(nameof(ViewportTransform));
+            RequestProjection();
+        };
         AttachOutputs();
         Media =
         [
@@ -82,6 +87,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
         Folders.Add(new(@"\\NAS\VR180", true));
         SelectedMedia = Media[0];
         AddLog("Info", "Workspace", "Sample library loaded. Continuous playback and batch processing are offline.");
+        LoadVrPresets();
         if (error is not null) AddLog("Error", "Settings", error);
     }
 
@@ -308,8 +314,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject
                 foreach (var item in batch)
                 {
                     token.ThrowIfCancellationRequested();
-                    var details = "Metadata engine offline";
-                    try { details = $"{new FileInfo(item.Path).Length / (1024d * 1024):N1} MB · media unprobed"; }
+                    var details = "File size unavailable";
+                    try { details = $"{new FileInfo(item.Path).Length / (1024d * 1024):N1} MiB · Select to inspect"; }
                     catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
                     int found = 0;
                     int resolved = 0;
@@ -333,7 +339,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
             token.ThrowIfCancellationRequested();
             foreach (var update in updates)
             {
-                update.Item.Details = update.Details;
+                update.Item.SetFileDetails(update.Details);
                 update.Item.OutputStatus = update.Output;
             }
         }

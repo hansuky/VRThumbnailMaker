@@ -199,6 +199,7 @@
         </Setter>
     </Style>
     <Style TargetType="Slider">
+        <Setter Property="IsMoveToPointEnabled" Value="True"/>
         <Setter Property="MinHeight" Value="16"/>
         <Setter Property="Template">
             <Setter.Value>

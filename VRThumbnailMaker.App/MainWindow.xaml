@@ -111,7 +111,8 @@
    <TextBlock Text="{Binding SourceHeading}" FontWeight="SemiBold"/>
   </DockPanel>
   <Grid>
-   <c:PreviewSurface Sample="{Binding SelectedMedia.Sample, FallbackValue=False}" Stereo="True" Frame="{Binding SourceFrame}"/>
+   <c:PreviewSurface Sample="{Binding SelectedMedia.Sample, FallbackValue=False}" Stereo="True" Frame="{Binding SourceFrame}"
+                     Correction="{Binding Correction}" Viewport="{Binding ViewportTransform}"/>
    <Border Background="#D21C2128" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="9" Padding="7,4" IsHitTestVisible="False">
     <TextBlock Text="{Binding PreviewLabel}" Style="{StaticResource Muted}"/>
    </Border>
@@ -215,8 +216,24 @@
                                     <TextBlock Text="{Binding VideoProcessingStatus}" Style="{StaticResource Muted}" TextWrapping="Wrap"/>
                                     <TextBlock Text="{Binding MediaDetails}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                                     <ContentControl Content="{Binding Correction}" ContentTemplate="{StaticResource VrFields}" Margin="0,13,0,3"/>
-                                    <TextBlock Text="Drag to adjust yaw and pitch · wheel to adjust FOV" Style="{StaticResource Muted}" TextWrapping="Wrap"/>
+                                    <CheckBox Content="Wide View" IsChecked="{Binding Correction.WideView}"
+                                              ToolTip="Choose a VR projection to widen the horizontal view while compressing the edges."/>
+                                    <TextBlock Text="Choose a VR projection. Click or drag on Source to aim, or drag the square handle to resize. Scroll to change FOV." Style="{StaticResource Muted}" TextWrapping="Wrap"/>
                                     <Button Content="Reset" Command="{Binding ResetVrCommand}" Margin="0,9,0,13"/>
+                                    <TextBlock Text="VR Presets" Style="{StaticResource Heading}"/>
+                                    <DockPanel Margin="0,0,0,6">
+                                        <Button DockPanel.Dock="Right" Content="Load" Command="{Binding ApplyVrPresetCommand}" Margin="6,0,0,0"/>
+                                        <ComboBox ItemsSource="{Binding VrPresets}" SelectedItem="{Binding SelectedVrPreset}" DisplayMemberPath="Name"
+                                                  AutomationProperties.Name="Saved VR preset"/>
+                                    </DockPanel>
+                                    <DockPanel Margin="0,0,0,6">
+                                        <Button DockPanel.Dock="Right" Content="Save Preset" Command="{Binding SaveVrPresetCommand}" Margin="6,0,0,0"/>
+                                        <TextBox AutomationProperties.Name="New preset name" ToolTip="New preset name" MaxLength="80"
+                                                 Text="{Binding VrPresetName, UpdateSourceTrigger=PropertyChanged}">
+                                            <TextBox.InputBindings><KeyBinding Key="Enter" Command="{Binding SaveVrPresetCommand}"/></TextBox.InputBindings>
+                                        </TextBox>
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding PresetStatus}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,7"/>
                                     <TextBlock Text="Apply Settings" Style="{StaticResource Heading}"/>
                                     <ComboBox ItemsSource="{Binding Scopes}" SelectedItem="{Binding Scope}" Margin="0,0,0,7"/>
                                     <Button Content="Apply to Scope" Style="{StaticResource Primary}" Command="{Binding ApplyVrCommand}" Margin="0"/></StackPanel></DataTemplate></Setter.Value></Setter></DataTrigger>

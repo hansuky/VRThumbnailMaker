@@ -186,6 +186,17 @@ public sealed class NativeMediaIntegrationTests(ITestOutputHelper output)
         Assert.True(left.Pixels[2] > 200);
         Assert.True(right.Pixels[0] > 200);
         var vr = new VrTransform(StereoEye.Left, VrProjection.Equirectangular180, 90, 0, 0, 0);
+        foreach (var projection in new[] { VrProjection.Equirectangular180, VrProjection.EquidistantFisheye180 })
+        {
+            var aimed = vr with { Projection = projection, Yaw = 15, Pitch = 18, Roll = 10 };
+            var wide = renderer.Render(aimed with { HorizontalFov = 125 }, 65, 37);
+            var narrow = renderer.Render(aimed with { HorizontalFov = 40 }, 65, 37);
+            var center = (18 * wide.Width + 32) * 4;
+            Assert.Equal(wide.Pixels[center..(center + 4)], narrow.Pixels[center..(center + 4)]);
+            var wideView = renderer.Render(aimed with { HorizontalFov = 40, WideView = true }, 65, 37);
+            Assert.Equal(narrow.Pixels[center..(center + 4)], wideView.Pixels[center..(center + 4)]);
+            Assert.False(narrow.Pixels.SequenceEqual(wideView.Pixels));
+        }
         var equirect = renderer.Render(vr, 48, 32);
         var fisheye = renderer.Render(vr with { Projection = VrProjection.EquidistantFisheye180, Yaw = 22, Pitch = 12, Roll = 10 }, 48, 32);
         Assert.False(equirect.Pixels.SequenceEqual(fisheye.Pixels));

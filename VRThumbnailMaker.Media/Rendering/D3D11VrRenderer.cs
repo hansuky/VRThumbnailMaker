@@ -167,6 +167,7 @@ public sealed unsafe class D3D11VrRenderer : IDisposable
                     Roll = Radians(transform.Roll),
                     Eye = (float)transform.Eye,
                     Projection = (float)transform.Projection,
+                    WideHalfAngle = (float)transform.WideHalfAngleRadians,
                     YuvInput = cudaActive ? 1 : 0,
                     YOffset = yuv.YOffset, COffset = yuv.COffset, YScale = yuv.YScale, CScale = yuv.CScale,
                     CoefficientR = yuv.Kr, CoefficientB = yuv.Kb
@@ -236,7 +237,7 @@ public sealed unsafe class D3D11VrRenderer : IDisposable
     [StructLayout(LayoutKind.Sequential, Size = 64)]
     private struct ShaderConstants
     {
-        public float TanHalfFov, InverseAspect, Yaw, Pitch, Roll, Eye, Projection, Padding;
+        public float TanHalfFov, InverseAspect, Yaw, Pitch, Roll, Eye, Projection, WideHalfAngle;
         public float YuvInput, YOffset, COffset, YScale, CScale, CoefficientR, CoefficientB;
     }
 

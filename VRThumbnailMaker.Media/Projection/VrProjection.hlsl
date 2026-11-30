@@ -11,7 +11,7 @@ cbuffer Transform : register(b0)
     float roll;
     float eye;
     float projection;
-    float padding;
+    float wideHalfAngle;
     float yuvInput;
     float yOffset;
     float cOffset;
@@ -46,8 +46,13 @@ float4 PixelMain(Vertex vertex) : SV_Target
     float end = eye > 0.5 && eye < 1.5 ? split : width;
     if (projection > 0.5)
     {
-        float3 direction = normalize(float3((uv.x * 2 - 1) * tanHalfHorizontalFov,
-            (1 - uv.y * 2) * tanHalfHorizontalFov * inverseAspect, 1));
+        float2 centered = (uv - float2(0.5, 0.5)) * float2(2, -2);
+        float3 direction = normalize(float3(centered * float2(1, inverseAspect) * tanHalfHorizontalFov, 1));
+        if (wideHalfAngle > 0)
+        {
+            float longitude = centered.x * wideHalfAngle;
+            direction = normalize(float3(sin(longitude), centered.y * inverseAspect * tanHalfHorizontalFov, cos(longitude)));
+        }
         float sr, cr, sp, cp, sy, cy;
         sincos(roll, sr, cr);
         sincos(pitch, sp, cp);

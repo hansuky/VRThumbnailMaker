@@ -30,4 +30,9 @@ public sealed record BgraFrame(int Width, int Height, TimeSpan Timestamp, byte[]
     public int Stride => checked(Width * 4);
 }
 
-public sealed record VrTransform(StereoEye Eye, VrProjection Projection, double HorizontalFov, double Yaw, double Pitch, double Roll);
+public sealed record VrTransform(StereoEye Eye, VrProjection Projection, double HorizontalFov, double Yaw, double Pitch,
+    double Roll, bool WideView = false)
+{
+    public double WideHalfAngleRadians => WideView && Projection != VrProjection.None
+        ? Math.Min(HorizontalFov * 1.25, 178) * Math.PI / 360 : 0;
+}
