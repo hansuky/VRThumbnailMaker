@@ -4,7 +4,7 @@
         xmlns:loc="clr-namespace:VRThumbnailMaker.App.Localization"
         xmlns:c="clr-namespace:VRThumbnailMaker.App.Controls"
         Title="VR Thumbnail Maker" Width="1420" Height="850" MinWidth="920" MinHeight="620"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen" Icon="Assets/App.ico">
     <DockPanel Background="{StaticResource WindowBrush}">
         <Border DockPanel.Dock="Top" Background="{StaticResource PanelBrush}" Padding="8" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
             <DockPanel>
