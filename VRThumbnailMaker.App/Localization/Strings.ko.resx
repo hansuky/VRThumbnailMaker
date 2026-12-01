@@ -377,4 +377,5 @@
   <data name="Edge correction mode" xml:space="preserve"><value>주변부 보정 모드</value></data>
   <data name="Horizontal" xml:space="preserve"><value>좌우</value></data>
   <data name="Radial" xml:space="preserve"><value>방사형</value></data>
+  <data name="Reading file information…" xml:space="preserve"><value>파일 정보 확인 중…</value></data>
 </root>

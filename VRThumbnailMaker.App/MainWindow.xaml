@@ -98,7 +98,7 @@
                                     <c:PreviewSurface DockPanel.Dock="Left" Width="49" Height="34" Margin="0,0,7,0" Frame="{Binding Thumbnail}"/>
                                     <StackPanel>
                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}"/>
-                                        <TextBlock Text="{Binding Details}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{loc:Loc Path=Details}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
                                         <TextBlock Text="{loc:Loc Path=OutputStatus}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
                                     </StackPanel>
                                 </DockPanel>

@@ -118,6 +118,25 @@ public sealed class NativeMediaIntegrationTests(ITestOutputHelper output)
     }
 
     [Fact(Skip = "Set VRTM_TEST_FIXTURES and VRTM_FFMPEG_DIR.", SkipUnless = nameof(HasFixtures))]
+    public async Task PreviewAndThumbnailUseTheSameProjectionAtMatchingSizeAndTime()
+    {
+        var adapter = DxgiAdapters.Enumerate().FirstOrDefault(item => item.VendorId == 0x10DE);
+        if (adapter is null) Assert.Skip("NVIDIA DXGI adapter unavailable.");
+        var token = TestContext.Current.CancellationToken;
+        using var video = await VideoSession.OpenAsync(Path.Combine(Fixtures!, "hevc10.mp4"), DecodeBackend.Nvdec,
+            adapter, TimeSpan.FromSeconds(15), token);
+        var time = TimeSpan.FromSeconds(.55);
+        var correction = new VrTransform(StereoEye.Right, VrProjection.EquidistantFisheye180, 130, 7, 11, 5,
+            CenterMagnification: 120, EdgeStretchCorrection: 45, EdgeMode: EdgeStretchMode.Radial);
+        var preview = await video.ExtractProjectedNvdecAsync(time, correction, 320, 180, token);
+        BgraFrame? result = null;
+        await video.ExtractThumbnailsAsync([new(time, 320, 180)], correction, adapter, (_, frame) => result = frame, token);
+        Assert.NotNull(result);
+        Assert.Equal(preview.Timestamp, result.Timestamp);
+        Assert.Equal(preview.Pixels, result.Pixels);
+    }
+
+    [Fact(Skip = "Set VRTM_TEST_FIXTURES and VRTM_FFMPEG_DIR.", SkipUnless = nameof(HasFixtures))]
     public async Task RetainedGpuFrameCanBeReprojected()
     {
         var adapter = DxgiAdapters.Enumerate().FirstOrDefault(item => item.VendorId == 0x10DE);

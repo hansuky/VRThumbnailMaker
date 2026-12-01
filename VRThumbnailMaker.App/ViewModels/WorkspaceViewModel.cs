@@ -38,7 +38,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
     [ObservableProperty] private string logQuery = "";
     [ObservableProperty] private string level = "All levels";
     [ObservableProperty] private string scope = "This video";
-    [ObservableProperty] private string status = "Sample library · media engine offline";
+    [ObservableProperty] private string status = "Choose a folder or enter a local or UNC path";
     [ObservableProperty] private MediaItem? selectedMedia;
     [ObservableProperty] private QueueItem? selectedJob;
     [ObservableProperty] private LogEntry? selectedLog;
@@ -96,6 +96,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject
             (Filter != "Has output" || media.OutputStatus.EndsWith("matching output(s)", StringComparison.Ordinal)) &&
             (Filter != "No output" || media.OutputStatus == "No matching output found") &&
             media.Name.Contains(Query, StringComparison.OrdinalIgnoreCase);
+        if (view is ICollectionViewLiveShaping { CanChangeLiveFiltering: true } live)
+        {
+            live.LiveFilteringProperties.Add(nameof(MediaItem.OutputStatus));
+            live.IsLiveFiltering = true;
+        }
         SortLibrary(view);
         return view;
     }
@@ -251,7 +256,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
                 {
                     token.ThrowIfCancellationRequested();
                     if (VideoExtensions.Contains(Path.GetExtension(file)))
-                        items.Add(new(file, "Metadata engine offline"));
+                        items.Add(new(file, "Reading file information…"));
                 }
                 return (Network: network, Items: items);
             }, token);
@@ -335,7 +340,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
                             resolved++;
                             if (File.Exists(target)) found++;
                         }
-                        catch (ArgumentException) { }
+                        catch (Exception error) when (error is ArgumentException or PathTooLongException or NotSupportedException) { }
                     }
                     var output = found > 0 ? $"{found} matching output(s)" :
                         resolved == settings.Rules.Length ? "No matching output found" : "Output check incomplete";

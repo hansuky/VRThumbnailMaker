@@ -55,3 +55,5 @@ FFmpeg의 라이선스는 빌드 옵션 및 포함 라이브러리에 따라 달
 - [libwebp 라이선스](https://chromium.googlesource.com/webm/libwebp/+/refs/heads/main/COPYING)
 
 Phase 2는 작업 공간을 구축한다. Phase 3 이후 라이브러리·플레이어, 네 가지 출력, 작업 큐 및 설정을 순서대로 구현하고, 마지막으로 대용량 NAS와 실제 장비 성능, 프레이밍 일치, 배포를 검증한다.
+
+썸네일 합성 STA 스레드는 작업 반환 전에 Dispatcher를 종료한다. GPU 렌더러와 FFmpeg 입력 핸들은 개별 세션이 소유하고 처리 종료 시 해제한다. Portable 후보의 배포 방식은 [사용자 가이드](user-guide.md), 반복 처리와 인수 범위는 [Phase 7 검증](phase7-validation.md)에 기록한다.

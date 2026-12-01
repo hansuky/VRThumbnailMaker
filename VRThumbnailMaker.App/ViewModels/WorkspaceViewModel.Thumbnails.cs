@@ -104,27 +104,37 @@ public sealed partial class WorkspaceViewModel
         await thumbnailGate.WaitAsync(token);
         try
         {
-            var completion = new TaskCompletionSource<ThumbnailRun>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var thread = new Thread(() =>
-            {
-                try
-                {
-                    var run = thumbnailGenerator.Run(source, destinations, metadata => CreateTransform(correction, metadata),
-                        choices, adapter, timeout, preview, collision, path => dispatcher.Invoke(() =>
-                            !token.IsCancellationRequested && MessageBox.Show(Application.Current.MainWindow,
-                                $"Replace the existing output?\n{path}", "Output collision", MessageBoxButton.YesNo,
-                                MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes),
-                        progress, token);
-                    completion.SetResult(run);
-                }
-                catch (OperationCanceledException) when (token.IsCancellationRequested) { completion.SetCanceled(token); }
-                catch (Exception error) { completion.SetException(error); }
-            }) { IsBackground = true, Name = "Thumbnail composition" };
-            thread.SetApartmentState(ApartmentState.STA);
-            thread.Start();
-            return await completion.Task;
+            return await RunThumbnailStaAsync(() => thumbnailGenerator.Run(source, destinations,
+                metadata => CreateTransform(correction, metadata), choices, adapter, timeout, preview, collision,
+                path => dispatcher.Invoke(() => !token.IsCancellationRequested && MessageBox.Show(Application.Current.MainWindow,
+                    $"Replace the existing output?\n{path}", "Output collision", MessageBoxButton.YesNo,
+                    MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes), progress, token));
         }
         finally { thumbnailGate.Release(); }
+    }
+
+    private static Task<ThumbnailRun> RunThumbnailStaAsync(Func<ThumbnailRun> render)
+    {
+        var completion = new TaskCompletionSource<ThumbnailRun>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                ThumbnailRun result;
+                try { result = render(); }
+                finally
+                {
+                    // DrawingVisual and RenderTargetBitmap create per-thread WPF resources.
+                    Dispatcher.FromThread(Thread.CurrentThread)?.InvokeShutdown();
+                }
+                completion.SetResult(result);
+            }
+            catch (OperationCanceledException error) { completion.SetCanceled(error.CancellationToken); }
+            catch (Exception error) { completion.SetException(error); }
+        }) { IsBackground = true, Name = "Thumbnail composition" };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return completion.Task;
     }
 
     private async void RefreshThumbnailPreview()

@@ -442,7 +442,7 @@ public sealed partial class WorkspaceViewModel
                     var reserved = Jobs.SelectMany(item => item.Outputs).SelectMany(output => new[] { output.Path, output.ResultPath ?? output.Path })
                         .Concat(Jobs.Select(item => item.Source)).Concat(Media.Select(item => item.Path))
                         .ToHashSet(StringComparer.OrdinalIgnoreCase);
-                    var result = await RunQueueStaAsync(() => new ThumbnailGenerator().Run(job.Source, destinations,
+                    var result = await RunThumbnailStaAsync(() => new ThumbnailGenerator().Run(job.Source, destinations,
                         metadata => CreateTransform(job.Correction, metadata), backends, adapter,
                         TimeSpan.FromSeconds(Math.Clamp(settings.TimeoutSeconds, 1, 600)), false, job.Collision, _ => false, progress, token,
                         outcome => dispatcher.Invoke(() =>
@@ -519,19 +519,6 @@ public sealed partial class WorkspaceViewModel
     private static bool IsTransientQueueError(Exception error) =>
         error is TimeoutException || error is IOException && (error.HResult & 0xffff) is 53 or 54 or 59 or 64 or 67 or 121 or 1231 or 1232 or 1460 ||
         error.InnerException is { } inner && IsTransientQueueError(inner);
-
-    private static Task<ThumbnailRun> RunQueueStaAsync(Func<ThumbnailRun> run)
-    {
-        var completion = new TaskCompletionSource<ThumbnailRun>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() =>
-        {
-            try { completion.SetResult(run()); }
-            catch (Exception error) { completion.SetException(error); }
-        }) { IsBackground = true, Name = "Batch thumbnails" };
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return completion.Task;
-    }
 
     private static void Recompute(QueueItem job)
     {

@@ -1,15 +1,26 @@
 # VR Thumbnail Maker
 
-로컬 드라이브와 SMB NAS에 저장된 대용량 VR 영상에서 썸네일과 애니메이션 미리보기를 만드는 Windows 데스크톱 프로젝트입니다. VR180 SBS를 주 대상으로 하며 일반 2D 영상도 지원할 계획입니다.
+로컬 드라이브와 SMB NAS에 저장된 VR180 SBS 및 일반 2D 영상에서 썸네일과 애니메이션 미리보기를 만드는 Windows 데스크톱 앱입니다.
 
 ## 현재 상태
 
-Phase 5에서 선택한 영상의 정적 Contact Sheet, 장면 전환 WebP, 동영상 미리보기 WebP, 움직이는 Contact Sheet를 미리보고 저장할 수 있습니다. [FFmpeg 공유 DLL을 설치](docs/native-media.md)하면 로컬 영상 또는 Windows에서 접근 가능한 UNC 경로를 열어 원본과 보정 결과를 확인할 수 있습니다. 목록 썸네일과 메타데이터는 원본 크기와 수정 시간을 기준으로 SQLite에 캐시합니다. 작업 큐 일괄 실행은 Phase 6 범위입니다.
+Windows x64에서 FFmpeg 7.1.x 공유 DLL을 사용해 원본과 보정 영상을 비교하고 네 가지 출력 유형을 한 번에 생성할 수 있습니다. 로컬 검증에서는 MP4의 H.264, HEVC, AV1과 NVIDIA NVDEC·D3D11VA·CPU 디코딩을 확인했습니다. NAS 대량 작업과 외부 플레이어 호환성은 사용 환경에서 별도로 검증해야 합니다. [런타임 설치와 검증](docs/native-media.md)
 
-- 원본 SBS와 보정 결과를 같은 시점에서 비교하고, 재생 중이나 일시 정지 상태에서 FOV와 시점을 조절하는 것이 목표입니다.
+- 원본 SBS와 보정 결과를 같은 시점에서 비교하고, 재생 중이나 일시 정지 상태에서 FOV, 시점, 중앙부 배율 및 좌우·방사형 주변부 보정을 조절합니다.
+- 등거리 원통형 180°와 등거리 어안 180° 투영을 제공하며 렌즈에 따라 보정 결과가 달라집니다. 투영과 좌우 눈 분리는 독립적으로 설정합니다.
 - 정적 Contact Sheet, 장면 전환형 Animated WebP, 영상 구간형 Animated WebP, 움직이는 Contact Sheet를 개별 또는 복수로 생성합니다.
 - Windows 네트워크 드라이브와 UNC 경로의 영상을 직접 읽고, 필요한 시점으로 탐색합니다. 원본 파일은 읽기 전용으로 다룹니다.
 - 일괄 작업의 진행률과 오류를 확인하고, 출력 유형별 파일명과 저장 위치, 기존 파일 처리 정책을 설정합니다.
+- 작업 큐와 이력을 SQLite에 저장하고 중단된 출력을 다시 실행할 수 있습니다. 목록 썸네일과 메타데이터는 원본 크기 및 수정 시간을 기준으로 캐시합니다.
+
+## Portable 실행 및 배포
+
+ZIP을 푼 뒤 `VRThumbnailMaker.App.exe`를 실행합니다. Framework-dependent 후보는 .NET 8 Desktop Runtime x64가 필요합니다. Self-contained 후보에 .NET 런타임이 포함됩니다. 영상 처리용 FFmpeg DLL은 두 패키지에서 별도로 준비합니다. 후보 산출물은 Git에서 제외되는 `artifacts/`에 생성합니다. [사용자 가이드](docs/user-guide.md) · [타사 고지](docs/third-party-notices.md)
+
+```powershell
+./scripts/Publish-Portable.ps1 -Mode FrameworkDependent
+./scripts/Publish-Portable.ps1 -Mode SelfContained
+```
 
 ## 빌드 및 테스트
 
@@ -33,4 +44,4 @@ dotnet test VRThumbnailMaker.sln --no-build --no-restore
 | Infrastructure | 파일 시스템, 하드웨어 감지, JSON 설정, SQLite 캐시 |
 | Tests | 단위 및 통합 테스트 |
 
-[요구사항](docs/requirements.md) · [아키텍처](docs/architecture.md) · [작업 지침](AGENTS.md)
+[요구사항](docs/requirements.md) · [아키텍처](docs/architecture.md) · [Phase 7 검증](docs/phase7-validation.md) · [작업 지침](AGENTS.md)
