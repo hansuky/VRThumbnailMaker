@@ -175,7 +175,7 @@ public sealed class NativeMediaIntegrationTests(ITestOutputHelper output)
             for (var x = 0; x < 64; x++)
             {
                 var offset = (y * 64 + x) * 4;
-                bytes[offset] = (byte)(x < 32 ? 16 : 224);
+                bytes[offset] = (byte)(x < 32 ? x * 6 : 224);
                 bytes[offset + 1] = (byte)(y * 7);
                 bytes[offset + 2] = (byte)(x < 32 ? 224 : 16);
                 bytes[offset + 3] = 255;
@@ -198,7 +198,30 @@ public sealed class NativeMediaIntegrationTests(ITestOutputHelper output)
             var wideView = renderer.Render(aimed with { HorizontalFov = 40, WideView = true }, 65, 37);
             Assert.Equal(narrow.Pixels[center..(center + 4)], wideView.Pixels[center..(center + 4)]);
             Assert.False(narrow.Pixels.SequenceEqual(wideView.Pixels));
+            var magnified = renderer.Render(aimed with { HorizontalFov = 40, CenterMagnification = 160 }, 65, 37);
+            Assert.Equal(narrow.Pixels[center..(center + 4)], magnified.Pixels[center..(center + 4)]);
+            Assert.False(narrow.Pixels.SequenceEqual(magnified.Pixels));
+            // Corner pixel centers are just inside the fixed sampling boundary.
+            Assert.InRange(Math.Abs(narrow.Pixels[1] - magnified.Pixels[1]), 0, 1);
         }
+        var wideRectilinear = vr with { HorizontalFov = 150 };
+        var stretched = renderer.Render(wideRectilinear, 257, 129);
+        var compressed = renderer.Render(wideRectilinear with { EdgeStretchCorrection = 100 }, 257, 129);
+        var middle = 64 * stretched.Stride + 128 * 4;
+        var offCenter = middle + 64 * 4;
+        var edge = middle + 128 * 4;
+        Assert.Equal(stretched.Pixels[middle], compressed.Pixels[middle]);
+        Assert.True(compressed.Pixels[offCenter] < stretched.Pixels[offCenter]);
+        Assert.InRange(Math.Abs(stretched.Pixels[edge] - compressed.Pixels[edge]), 0, 1);
+        var radial = renderer.Render(wideRectilinear with { EdgeStretchCorrection = 100, EdgeMode = EdgeStretchMode.Radial }, 257, 129);
+        var aboveCenter = 32 * stretched.Stride + 128 * 4 + 1;
+        var topEdge = 128 * 4 + 1;
+        var diagonal = 32 * stretched.Stride + 192 * 4;
+        Assert.Equal(stretched.Pixels[aboveCenter], compressed.Pixels[aboveCenter]);
+        Assert.True(radial.Pixels[aboveCenter] > stretched.Pixels[aboveCenter]);
+        Assert.True(radial.Pixels[diagonal] < stretched.Pixels[diagonal]);
+        Assert.Equal(stretched.Pixels[middle..(middle + 4)], radial.Pixels[middle..(middle + 4)]);
+        Assert.InRange(Math.Abs(stretched.Pixels[topEdge] - radial.Pixels[topEdge]), 0, 1);
         var equirect = renderer.Render(vr, 48, 32);
         var fisheye = renderer.Render(vr with { Projection = VrProjection.EquidistantFisheye180, Yaw = 22, Pitch = 12, Roll = 10 }, 48, 32);
         Assert.False(equirect.Pixels.SequenceEqual(fisheye.Pixels));

@@ -107,4 +107,6 @@
   <data name="Help.QueueFolder" xml:space="preserve"><value>Add every video at the current folder level.</value></data>
   <data name="Help.QueueFolderTree" xml:space="preserve"><value>Add videos in the current folder and its subfolders.</value></data>
   <data name="Help.QueueFiltered" xml:space="preserve"><value>Add videos visible after applying the current search and filter.</value></data>
+  <data name="Help.CenterMagnification" xml:space="preserve"><value>Enlarge the center while keeping the framing fixed. 100% preserves the original mapping. Higher values compress the surroundings.</value></data>
+  <data name="Help.EdgeStretchCorrection" xml:space="preserve"><value>Choose Fisheye or Equirectangular projection. Horizontal corrects left and right. Radial corrects outward from the center in every direction. Both keep the framing fixed. 0% disables the correction.</value></data>
 </root>

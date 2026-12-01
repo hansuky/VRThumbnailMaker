@@ -69,7 +69,7 @@ public sealed unsafe class D3D11VrRenderer : IDisposable
         vertex = device!.CreateVertexShader(HlslCompiler.Compile(code, "VertexMain", "vs_5_0"));
         pixel = device.CreatePixelShader(HlslCompiler.Compile(code, "PixelMain", "ps_5_0"));
         sampler = device.CreateSamplerState(new SamplerDescription(Filter.MinMagMipLinear, TextureAddressMode.Clamp));
-        constants = device.CreateBuffer(new BufferDescription(64, BindFlags.ConstantBuffer));
+        constants = device.CreateBuffer(new BufferDescription((uint)Marshal.SizeOf<ShaderConstants>(), BindFlags.ConstantBuffer));
     }
 
     private void PrepareInput(int width, int height, BindFlags flags)
@@ -170,7 +170,10 @@ public sealed unsafe class D3D11VrRenderer : IDisposable
                     WideHalfAngle = (float)transform.WideHalfAngleRadians,
                     YuvInput = cudaActive ? 1 : 0,
                     YOffset = yuv.YOffset, COffset = yuv.COffset, YScale = yuv.YScale, CScale = yuv.CScale,
-                    CoefficientR = yuv.Kr, CoefficientB = yuv.Kb
+                    CoefficientR = yuv.Kr, CoefficientB = yuv.Kb,
+                    CenterStrength = (float)(Math.Clamp(transform.CenterMagnification, 100, 180) / 100 - 1),
+                    EdgeStrength = (float)(Math.Clamp(transform.EdgeStretchCorrection, 0, 100) / 100),
+                    RadialEdgeCorrection = transform.EdgeMode == EdgeStretchMode.Radial ? 1 : 0
                 };
                 var immediate = context!;
                 immediate.UpdateSubresource(constants!, 0, null, (nint)(&values), 0, 0);
@@ -234,11 +237,12 @@ public sealed unsafe class D3D11VrRenderer : IDisposable
 
     private readonly record struct YuvSettings(float YOffset, float COffset, float YScale, float CScale, float Kr, float Kb);
 
-    [StructLayout(LayoutKind.Sequential, Size = 64)]
+    [StructLayout(LayoutKind.Sequential, Size = 80)]
     private struct ShaderConstants
     {
         public float TanHalfFov, InverseAspect, Yaw, Pitch, Roll, Eye, Projection, WideHalfAngle;
-        public float YuvInput, YOffset, COffset, YScale, CScale, CoefficientR, CoefficientB;
+        public float YuvInput, YOffset, COffset, YScale, CScale, CoefficientR, CoefficientB, CenterStrength;
+        public float EdgeStrength, RadialEdgeCorrection;
     }
 
     public void Dispose()

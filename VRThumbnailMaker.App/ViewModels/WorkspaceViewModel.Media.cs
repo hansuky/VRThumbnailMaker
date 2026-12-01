@@ -241,7 +241,8 @@ public sealed partial class WorkspaceViewModel
             correction.WideView, correction.PreviewAspect switch
             {
                 "4:3" => 4d / 3, "1:1" => 1, "9:16" => 9d / 16, "21:9" => 21d / 9, _ => 16d / 9
-            });
+            }, correction.CenterMagnification, correction.EdgeStretchCorrection,
+            correction.EdgeMode == "Radial" ? EdgeStretchMode.Radial : EdgeStretchMode.Horizontal);
     }
 
     private BgraFrame DrawFrame(BgraFrame frame, VrTransform transform, GpuAdapter? adapter, CancellationToken token)

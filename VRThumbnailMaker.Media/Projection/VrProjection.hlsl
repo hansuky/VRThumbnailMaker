@@ -19,7 +19,9 @@ cbuffer Transform : register(b0)
     float cScale;
     float coefficientR;
     float coefficientB;
-    float colorPadding;
+    float centerStrength;
+    float edgeStrength;
+    float radialEdgeCorrection;
 };
 
 struct Vertex
@@ -36,6 +38,14 @@ Vertex VertexMain(uint id : SV_VertexID)
     return result;
 }
 
+float2 MagnifyCenter(float2 centered)
+{
+    if (centerStrength <= 0) return centered;
+    // Keep all four edges fixed, matching the source viewport outline.
+    float2 edgeWeight = saturate(1 - centered * centered);
+    return centered / (1 + centerStrength * edgeWeight.x * edgeWeight.y);
+}
+
 float4 PixelMain(Vertex vertex) : SV_Target
 {
     float2 uv = vertex.uv;
@@ -46,11 +56,33 @@ float4 PixelMain(Vertex vertex) : SV_Target
     float end = eye > 0.5 && eye < 1.5 ? split : width;
     if (projection > 0.5)
     {
-        float2 centered = (uv - float2(0.5, 0.5)) * float2(2, -2);
+        float2 centered = MagnifyCenter((uv - float2(0.5, 0.5)) * float2(2, -2));
+        float tanQuarterFov = 0;
+        if (edgeStrength > 0 && (wideHalfAngle <= 0 || radialEdgeCorrection > 0.5))
+            tanQuarterFov = tanHalfHorizontalFov / (sqrt(1 + tanHalfHorizontalFov * tanHalfHorizontalFov) + 1);
+        if (edgeStrength > 0 && radialEdgeCorrection > 0.5)
+        {
+            // This smooth radius is one along the entire rectangular perimeter.
+            float2 squared = centered * centered;
+            float radiusSquared = saturate(squared.x + squared.y - squared.x * squared.y);
+            float angularScale = (1 - tanQuarterFov * tanQuarterFov) /
+                (1 - radiusSquared * tanQuarterFov * tanQuarterFov);
+            centered *= lerp(1, angularScale, edgeStrength);
+        }
         float3 direction = normalize(float3(centered * float2(1, inverseAspect) * tanHalfHorizontalFov, 1));
-        if (wideHalfAngle > 0)
+        if (edgeStrength > 0 && radialEdgeCorrection <= 0.5 && wideHalfAngle <= 0)
+        {
+            // Inverse horizontal Panini (d=1), normalized to keep both FOV boundaries.
+            // Keep the vertical tangent coordinate to avoid changing the sampled footprint.
+            float u = centered.x * tanQuarterFov;
+            float x = lerp(centered.x * tanHalfHorizontalFov, 2 * u / (1 - u * u), edgeStrength);
+            direction = normalize(float3(x, centered.y * inverseAspect * tanHalfHorizontalFov, 1));
+        }
+        else if (wideHalfAngle > 0)
         {
             float longitude = centered.x * wideHalfAngle;
+            if (edgeStrength > 0 && radialEdgeCorrection <= 0.5)
+                longitude = lerp(longitude, 2 * atan(centered.x * tan(wideHalfAngle / 2)), edgeStrength);
             direction = normalize(float3(sin(longitude), centered.y * inverseAspect * tanHalfHorizontalFov, cos(longitude)));
         }
         float sr, cr, sp, cp, sy, cy;
@@ -82,6 +114,7 @@ float4 PixelMain(Vertex vertex) : SV_Target
         float2 scale = float2(min(1.0, scaledAspect), min(1.0, 1.0 / scaledAspect));
         uv = 0.5 + (uv - 0.5) / scale;
         if (any(uv < 0) || any(uv > 1)) return float4(0, 0, 0, 1);
+        if (centerStrength > 0) uv = 0.5 + 0.5 * MagnifyCenter(uv * 2 - 1);
     }
 
     if (eye > 0.5)

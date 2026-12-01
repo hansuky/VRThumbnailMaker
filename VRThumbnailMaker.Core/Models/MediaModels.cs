@@ -4,6 +4,7 @@ public enum DecodeBackend { Cpu, Nvdec, D3D11Va, QuickSync }
 public enum FrameSeekMode { Keyframe, AtOrAfter, Previous }
 public enum StereoEye { None, Left, Right }
 public enum VrProjection { None, Equirectangular180, EquidistantFisheye180 }
+public enum EdgeStretchMode { Horizontal, Radial }
 
 public sealed record GpuAdapter(int Index, string Name, uint VendorId, uint DeviceId, long DedicatedBytes, ulong Luid)
 {
@@ -31,7 +32,8 @@ public sealed record BgraFrame(int Width, int Height, TimeSpan Timestamp, byte[]
 }
 
 public sealed record VrTransform(StereoEye Eye, VrProjection Projection, double HorizontalFov, double Yaw, double Pitch,
-    double Roll, bool WideView = false, double OutputAspect = 16d / 9)
+    double Roll, bool WideView = false, double OutputAspect = 16d / 9, double CenterMagnification = 100,
+    double EdgeStretchCorrection = 0, EdgeStretchMode EdgeMode = EdgeStretchMode.Horizontal)
 {
     public double WideHalfAngleRadians => WideView && Projection != VrProjection.None
         ? Math.Min(HorizontalFov * 1.25, 178) * Math.PI / 360 : 0;

@@ -12,6 +12,42 @@
             <Grid Margin="0,0,0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="52"/><ColumnDefinition/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions><TextBlock Text="{loc:Loc Key='Yaw'}"/><Slider Grid.Column="1" Minimum="-180" Maximum="180" Value="{Binding Yaw}" Margin="4,0" VerticalAlignment="Center" ToolTip="{loc:Loc Key='Help.Yaw'}" ToolTipService.ShowOnDisabled="True"/><controls:CommitOnEnterTextBox Grid.Column="2" Text="{Binding Yaw, StringFormat=F0, UpdateSourceTrigger=LostFocus}" ToolTip="{loc:Loc Key='Help.Yaw'}" ToolTipService.ShowOnDisabled="True"/></Grid>
             <Grid Margin="0,0,0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="52"/><ColumnDefinition/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions><TextBlock Text="{loc:Loc Key='Pitch'}"/><Slider Grid.Column="1" Minimum="-90" Maximum="90" Value="{Binding Pitch}" Margin="4,0" VerticalAlignment="Center" ToolTip="{loc:Loc Key='Help.Pitch'}" ToolTipService.ShowOnDisabled="True"/><controls:CommitOnEnterTextBox Grid.Column="2" Text="{Binding Pitch, StringFormat=F0, UpdateSourceTrigger=LostFocus}" ToolTip="{loc:Loc Key='Help.Pitch'}" ToolTipService.ShowOnDisabled="True"/></Grid>
             <Grid Margin="0,0,0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="52"/><ColumnDefinition/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions><TextBlock Text="{loc:Loc Key='Roll'}"/><Slider Grid.Column="1" Minimum="-180" Maximum="180" Value="{Binding Roll}" Margin="4,0" VerticalAlignment="Center" ToolTip="{loc:Loc Key='Help.Roll'}" ToolTipService.ShowOnDisabled="True"/><controls:CommitOnEnterTextBox Grid.Column="2" Text="{Binding Roll, StringFormat=F0, UpdateSourceTrigger=LostFocus}" ToolTip="{loc:Loc Key='Help.Roll'}" ToolTipService.ShowOnDisabled="True"/></Grid>
+            <Grid Margin="0,3,0,8" ToolTip="{loc:Loc Key='Help.CenterMagnification'}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition/>
+                    <ColumnDefinition Width="42"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{loc:Loc Key='Center magnification'}"/>
+                <Slider Grid.Column="1" Minimum="100" Maximum="180" TickFrequency="5" IsSnapToTickEnabled="True"
+                        Value="{Binding CenterMagnification}" VerticalAlignment="Center" Margin="6,0"
+                        AutomationProperties.Name="{loc:Loc Key='Center magnification'}"/>
+                <TextBlock Grid.Column="2" Text="{Binding CenterMagnification, StringFormat={}{0:F0}%}" TextAlignment="Right"/>
+            </Grid>
+            <StackPanel Margin="0,3,0,8" ToolTip="{loc:Loc Key='Help.EdgeStretchCorrection'}" ToolTipService.ShowOnDisabled="True">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Projection}" Value="None"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
+                            <DataTrigger Binding="{Binding Projection}" Value="Auto"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <TextBlock Text="{loc:Loc Key='Edge stretch correction'}"/>
+                <ComboBox ItemsSource="{x:Static vm:VrOptions.EdgeModes}" SelectedItem="{Binding EdgeMode}" Margin="0,4,0,3"
+                          AutomationProperties.Name="{loc:Loc Key='Edge correction mode'}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate><TextBlock Text="{loc:Loc}"/></DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Width="42" TextAlignment="Right"
+                               Text="{Binding EdgeStretchCorrection, StringFormat={}{0:F0}%}"/>
+                    <Slider Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True"
+                            Value="{Binding EdgeStretchCorrection}" VerticalAlignment="Center" Margin="0,0,6,0"
+                            AutomationProperties.Name="{loc:Loc Key='Edge stretch correction'}"/>
+                </DockPanel>
+            </StackPanel>
         </StackPanel>
     </DataTemplate>
     <DataTemplate x:Key="OutputFields" DataType="{x:Type vm:OutputOption}">

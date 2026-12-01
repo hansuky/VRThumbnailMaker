@@ -370,4 +370,11 @@
   <data name="Help.QueueFolder" xml:space="preserve"><value>현재 폴더에서 바로 찾을 수 있는 영상을 모두 등록합니다.</value></data>
   <data name="Help.QueueFolderTree" xml:space="preserve"><value>현재 폴더와 하위 폴더의 영상을 모두 등록합니다.</value></data>
   <data name="Help.QueueFiltered" xml:space="preserve"><value>현재 검색과 필터에 표시되는 영상만 등록합니다.</value></data>
+  <data name="Center magnification" xml:space="preserve"><value>중앙부 배율</value></data>
+  <data name="Help.CenterMagnification" xml:space="preserve"><value>영상에 담기는 범위를 유지하면서 중앙부를 확대합니다. 100%는 기본값이며, 배율을 높일수록 주변부가 압축됩니다.</value></data>
+  <data name="Edge stretch correction" xml:space="preserve"><value>주변부 늘어짐 보정</value></data>
+  <data name="Help.EdgeStretchCorrection" xml:space="preserve"><value>어안 또는 등거리 원통형 투영에서 사용합니다. 좌우는 가로 방향, 방사형은 중심에서 모든 방향의 늘어짐을 줄입니다. 영상에 담기는 범위는 유지되며 0%는 보정을 끕니다.</value></data>
+  <data name="Edge correction mode" xml:space="preserve"><value>주변부 보정 모드</value></data>
+  <data name="Horizontal" xml:space="preserve"><value>좌우</value></data>
+  <data name="Radial" xml:space="preserve"><value>방사형</value></data>
 </root>

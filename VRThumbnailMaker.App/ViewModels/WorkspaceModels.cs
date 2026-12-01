@@ -93,17 +93,24 @@ public sealed partial class VrOptions : ObservableObject
     public static string[] Projections { get; } = ["Auto", "Fisheye 180°", "Equirectangular 180°", "None"];
 
     [ObservableProperty] private bool wideView;
+    [ObservableProperty] private double centerMagnification = 100;
+    [ObservableProperty] private double edgeStretchCorrection;
+    [ObservableProperty] private string edgeMode = "Horizontal";
+    public static string[] EdgeModes { get; } = ["Horizontal", "Radial"];
     [ObservableProperty] private string previewAspect = "16:9";
 
     public static string[] PreviewAspects { get; } = ["16:9", "4:3", "1:1", "9:16", "21:9"];
 
-    public VrOptions Copy() => new() { Eye = Eye, Projection = Projection, Fov = Fov, Yaw = Yaw, Pitch = Pitch, Roll = Roll, WideView = WideView, PreviewAspect = PreviewAspect };
+    public VrOptions Copy() { var copy = new VrOptions(); copy.Load(this); return copy; }
 
     public void Load(VrOptions source)
     {
         Eye = source.Eye;
         Projection = source.Projection;
         WideView = source.WideView;
+        CenterMagnification = source.CenterMagnification;
+        EdgeStretchCorrection = source.EdgeStretchCorrection;
+        EdgeMode = source.EdgeMode;
         PreviewAspect = source.PreviewAspect;
         Fov = source.Fov;
         Yaw = source.Yaw;
