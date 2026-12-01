@@ -47,6 +47,7 @@ public sealed partial class WorkspaceViewModel
         try
         {
             Adapters = await Task.Run(DxgiAdapters.Enumerate);
+            OnPropertyChanged(nameof(GpuName));
             if (closed) return;
             foreach (var adapter in Adapters)
                 AddLog("Info", "DXGI", $"{AdapterLabel(adapter)} · {adapter.DedicatedBytes / (1024d * 1024 * 1024):F1} GiB dedicated");
@@ -98,6 +99,8 @@ public sealed partial class WorkspaceViewModel
 
     private void ClearFrame()
     {
+        CancelPlayback();
+        playbackFallback = null;
         frameRequest?.Cancel();
         renderRequest?.Cancel();
         currentFrame = null;
@@ -112,7 +115,7 @@ public sealed partial class WorkspaceViewModel
         OnPropertyChanged(nameof(DurationText));
     }
 
-    private async void RequestFrame(bool immediate = false)
+    private async void RequestFrame(bool immediate = false, bool forceExact = false, FrameSeekMode? mode = null)
     {
         if (closed || !mediaReady || SelectedMedia is not { Sample: false } item) return;
         frameRequest?.Cancel();
@@ -135,20 +138,22 @@ public sealed partial class WorkspaceViewModel
             if (Settings.Gpu != "Automatic adapter" &&
                 !Adapters.Any(info => Settings.Gpu == AdapterLabel(info) || Settings.Gpu == $"Adapter {info.Index}"))
                 AddLog("Info", "DXGI", $"Configured adapter {Settings.Gpu} is unavailable. Using {adapter?.Name ?? "CPU"}.");
-            var result = await reader.ReadAsync(item.Path, TimeSpan.FromSeconds(Seek), adapter, first,
-                Settings.Acceleration == "Automatic", Settings.CpuFallback,
+            var result = await reader.ReadAsync(item.Path, TimeSpan.FromSeconds(Seek), adapter, playbackFallback ?? first,
+                playbackFallback is null && Settings.Acceleration == "Automatic", Settings.CpuFallback,
                 TimeSpan.FromSeconds(Math.Clamp(Settings.TimeoutSeconds, 1, 600)),
-                message => PostMediaLog("Info", "Decoder fallback", message), token);
+                message => PostMediaLog("Info", "Decoder fallback", message), token,
+                mode ?? (FastSeek && !forceExact ? FrameSeekMode.Keyframe : FrameSeekMode.AtOrAfter));
             if (token.IsCancellationRequested || closed || item != SelectedMedia) return;
             currentFrame = result;
             OnPropertyChanged(nameof(ViewportTransform));
             OnPropertyChanged(nameof(SourceHeading));
             SourceFrame = ToBitmap(result.Frame);
             var stream = result.Metadata.Video;
-            item.SetVideoDetails($"{stream.Width} × {stream.Height} · {stream.Codec} {stream.BitDepth}-bit · {result.Metadata.Duration:hh\\:mm\\:ss}");
+            var summary = $"{stream.Width} × {stream.Height} · {stream.Codec} {stream.BitDepth}-bit · {result.Metadata.Duration:hh\\:mm\\:ss}";
+            item.SetVideoDetails($"{summary} · {stream.FramesPerSecond:0.##} fps · {result.Metadata.FileSize / 1048576d:N1} MiB");
             var audio = result.Metadata.Streams.Where(value => value.Kind == "AUDIO")
                 .Select(value => $"{value.Codec} {value.Channels}ch {value.SampleRate:N0} Hz");
-            MediaDetails = $"{item.Details} · {result.Metadata.FileSize / (1024d * 1024):N1} MiB\n" +
+            MediaDetails = $"{summary} · {result.Metadata.FileSize / (1024d * 1024):N1} MiB\n" +
                 $"{stream.Profile ?? "—"} · {stream.FramesPerSecond:0.##} fps · {stream.PixelFormat ?? "—"} · {result.Metadata.BitRate / 1000:N0} kb/s\n" +
                 $"Color {stream.ColorSpace ?? "—"} / {stream.ColorRange ?? "—"} · Rotation {stream.Rotation?.ToString("0.##") ?? "—"}\n" +
                 $"Audio · {string.Join(", ", audio.DefaultIfEmpty("—"))}";
@@ -156,6 +161,7 @@ public sealed partial class WorkspaceViewModel
             FrameStatus = $"PTS {result.Frame.Timestamp:hh\\:mm\\:ss\\.fff} · single frame";
             OnPropertyChanged(nameof(Duration));
             OnPropertyChanged(nameof(DurationText));
+            SetPlayhead(result.Frame.Timestamp.TotalSeconds);
             if (immediate) AddLog("Info", item.Name, $"{item.Details} · {DecoderStatus} · {result.BytesRead:N0} AVIO bytes");
             RequestProjection();
         }
@@ -176,6 +182,8 @@ public sealed partial class WorkspaceViewModel
 
     private async void RequestProjection()
     {
+        Volatile.Write(ref playbackTransform, ViewportTransform);
+        if (IsPlaying) return;
         if (closed || currentFrame is not { } result) return;
         renderRequest?.Cancel();
         using var request = new CancellationTokenSource();
@@ -185,9 +193,10 @@ public sealed partial class WorkspaceViewModel
         {
             await Task.Delay(40, token);
             var transform = ViewportTransform;
+            var size = transform.PreviewSize;
             var adapter = ChosenAdapter;
             var projected = result.RetainedOnGpu
-                ? await reader.ProjectRetainedAsync(result, transform, 960, 540, token)
+                ? await reader.ProjectRetainedAsync(result, transform, size.Width, size.Height, token)
                 : await Task.Run(() => DrawFrame(result.Frame, transform, adapter, token), token);
             if (token.IsCancellationRequested || closed || !ReferenceEquals(currentFrame, result)) return;
             ProjectedFrame = ToBitmap(projected);
@@ -209,28 +218,30 @@ public sealed partial class WorkspaceViewModel
         }
     }
 
-    public VrTransform ViewportTransform
+    public VrTransform ViewportTransform => CreateTransform(Correction, currentFrame?.Metadata);
+
+    private static VrTransform CreateTransform(VrOptions correction, VideoMetadata? metadata)
     {
-        get
+        var stereo = metadata?.Video.Tags.GetValueOrDefault("stereo_layout_code");
+        var eye = correction.Eye switch
         {
-            var stereo = currentFrame?.Metadata.Video.Tags.GetValueOrDefault("stereo_layout_code");
-            var eye = Correction.Eye switch
+            "Left" => StereoEye.Left,
+            "Right" => StereoEye.Right,
+            "Auto" when stereo == "1" => StereoEye.Left,
+            _ => StereoEye.None
+        };
+        var projection = correction.Projection switch
+        {
+            "Fisheye 180°" => VrProjection.EquidistantFisheye180,
+            "Equirectangular 180°" => VrProjection.Equirectangular180,
+            _ => VrProjection.None
+        };
+        // The spherical enum alone does not establish the angular coverage of an equirectangular stream.
+        return new(eye, projection, Math.Clamp(correction.Fov, 20, 150), correction.Yaw, correction.Pitch, correction.Roll,
+            correction.WideView, correction.PreviewAspect switch
             {
-                "Left" => StereoEye.Left,
-                "Right" => StereoEye.Right,
-                "Auto" when stereo == "1" => StereoEye.Left,
-                _ => StereoEye.None
-            };
-            var projection = Correction.Projection switch
-            {
-                "Fisheye 180°" => VrProjection.EquidistantFisheye180,
-                "Equirectangular 180°" => VrProjection.Equirectangular180,
-                _ => VrProjection.None
-            };
-            // The spherical enum alone does not establish the angular coverage of an equirectangular stream.
-            return new(eye, projection, Math.Clamp(Correction.Fov, 20, 150), Correction.Yaw, Correction.Pitch, Correction.Roll,
-                Correction.WideView);
-        }
+                "4:3" => 4d / 3, "1:1" => 1, "9:16" => 9d / 16, "21:9" => 21d / 9, _ => 16d / 9
+            });
     }
 
     private BgraFrame DrawFrame(BgraFrame frame, VrTransform transform, GpuAdapter? adapter, CancellationToken token)
@@ -251,7 +262,8 @@ public sealed partial class WorkspaceViewModel
                 renderer.Upload(frame);
                 uploaded = frame;
             }
-            try { return renderer.Render(transform, 960, 540); }
+            var size = transform.PreviewSize;
+            try { return renderer.Render(transform, size.Width, size.Height); }
             catch
             {
                 renderer.Dispose();
@@ -273,11 +285,18 @@ public sealed partial class WorkspaceViewModel
     internal async Task CloseMediaAsync()
     {
         closed = true;
+        thumbnailPreviewRequest?.Cancel();
+        thumbnailExportRequest?.Cancel();
+        outputTimer?.Stop();
+        CancelPlayback();
         FfmpegRuntime.Message -= OnNativeLog;
         frameRequest?.Cancel();
         renderRequest?.Cancel();
         scanCancellation?.Cancel();
+        libraryProbes.Cancel();
         await reader.DisposeAsync();
+        await thumbnailGate.WaitAsync();
+        thumbnailGate.Release();
         await renderGate.WaitAsync();
         try { renderer?.Dispose(); }
         finally { renderGate.Release(); }

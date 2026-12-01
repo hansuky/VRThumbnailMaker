@@ -8,7 +8,12 @@ public sealed partial class UserSettings : ObservableObject
 {
     private static readonly string SettingsPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VRThumbnailMaker", "settings.json");
+    private const int CurrentSchema = 1;
+    public int Version { get; set; } = CurrentSchema;
+    public string[] RecentFolders { get; set; } = [];
 
+    [ObservableProperty] private string language = "auto";
+    [ObservableProperty] private string queueExitBehavior = "Ask";
     [ObservableProperty] private bool includeSubfolders = true;
     [ObservableProperty] private string acceleration = "Automatic";
     [ObservableProperty] private string gpu = "Automatic adapter";
@@ -44,32 +49,56 @@ public sealed partial class UserSettings : ObservableObject
         error = null;
         try
         {
-            if (File.Exists(SettingsPath))
-                return JsonSerializer.Deserialize<UserSettings>(File.ReadAllText(SettingsPath)) ?? new();
+            if (File.Exists(SettingsPath)) return Read(SettingsPath);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
         {
             error = $"Settings could not be loaded: {exception.Message}";
+            try
+            {
+                if (File.Exists(SettingsPath + ".bak")) return Read(SettingsPath + ".bak");
+            }
+            catch (Exception backup) when (backup is IOException or UnauthorizedAccessException or JsonException)
+            {
+                error += $" Backup could not be loaded: {backup.Message}";
+            }
         }
         return new();
     }
 
+    private static UserSettings Read(string path)
+    {
+        var result = JsonSerializer.Deserialize<UserSettings>(File.ReadAllText(path));
+        if (result is null || result.Version > CurrentSchema || result.Vr is null || result.RecentFolders is null ||
+            result.Rules is not { Length: 4 } || result.Outputs is not { Length: 4 } ||
+            result.Rules.Any(rule => rule?.Pattern is null) || result.Outputs.Any(option => option is null))
+            throw new JsonException("Invalid or unsupported settings schema.");
+        return result;
+    }
+
     public UserSettings Copy() => JsonSerializer.Deserialize<UserSettings>(JsonSerializer.Serialize(this))!;
 
-    public async Task SaveAsync()
+    public Task SaveAsync()
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
-        var temporary = SettingsPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
+        var contents = JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true });
+        return Task.Run(() =>
         {
-            await File.WriteAllTextAsync(temporary, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
-            File.Move(temporary, SettingsPath, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(temporary))
-                File.Delete(temporary);
-        }
+            Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
+            var temporary = SettingsPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.WriteAllText(temporary, contents);
+                if (File.Exists(SettingsPath))
+                {
+                    var keepBackup = true;
+                    try { Read(SettingsPath); }
+                    catch (JsonException) { keepBackup = false; }
+                    File.Replace(temporary, SettingsPath, keepBackup ? SettingsPath + ".bak" : null);
+                }
+                else File.Move(temporary, SettingsPath);
+            }
+            finally { if (File.Exists(temporary)) File.Delete(temporary); }
+        });
     }
 
     public string ResolveOutput(string source, string? libraryRoot, string filename)
@@ -97,6 +126,8 @@ public sealed partial class UserSettings : ObservableObject
             }
         }
         var output = Path.GetFullPath(Path.Combine(folder, filename));
+        if (output.Length >= 32767 || folder.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Any(part => part.Length > 255))
+            throw new ArgumentException("The output path is too long.");
         if (string.Equals(Path.GetFullPath(source), output, StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("Output would replace the source.");
         return output;

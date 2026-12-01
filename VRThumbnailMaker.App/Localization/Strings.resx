@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Help.AddToQueue" xml:space="preserve"><value>Add selected videos and enabled output types to the queue.</value></data>
+  <data name="Help.Settings" xml:space="preserve"><value>Change language, processing, output defaults, and storage settings.</value></data>
+  <data name="Help.OpenFolder" xml:space="preserve"><value>Choose a folder to scan for videos.</value></data>
+  <data name="Help.PathEntry" xml:space="preserve"><value>Enter a local path or a Windows network share, then press Enter.</value></data>
+  <data name="Help.OpenPath" xml:space="preserve"><value>Open the local, mapped drive, or UNC path entered above.</value></data>
+  <data name="Help.CancelScan" xml:space="preserve"><value>Stop the current folder scan.</value></data>
+  <data name="Help.IncludeSubfolders" xml:space="preserve"><value>Scan folders nested under the selected folder.</value></data>
+  <data name="Help.Query" xml:space="preserve"><value>Filter the media list by file name.</value></data>
+  <data name="Help.Filter" xml:space="preserve"><value>Show all videos or filter by whether output files exist.</value></data>
+  <data name="Help.RecentFolder" xml:space="preserve"><value>Select a recently opened folder.</value></data>
+  <data name="Help.LibrarySort" xml:space="preserve"><value>Choose how the media list is sorted.</value></data>
+  <data name="Help.AddSelectedToQueue" xml:space="preserve"><value>Add selected videos and enabled output types to the queue.</value></data>
+  <data name="Help.Play" xml:space="preserve"><value>Start or resume playback at the current position.</value></data>
+  <data name="Help.Pause" xml:space="preserve"><value>Pause playback at the current position.</value></data>
+  <data name="Help.Stop" xml:space="preserve"><value>Stop video playback.</value></data>
+  <data name="Help.Frame" xml:space="preserve"><value>Step to the next frame.</value></data>
+  <data name="Help.PlaybackSpeed" xml:space="preserve"><value>Change the rate at which the video plays.</value></data>
+  <data name="Help.Go" xml:space="preserve"><value>Seek to the time entered in the time field.</value></data>
+  <data name="Help.Seek" xml:space="preserve"><value>Click or drag to move to a different time in the video.</value></data>
+  <data name="Help.Preview" xml:space="preserve"><value>See the filename generated from the selected source and pattern.</value></data>
+  <data name="Help.GenerateEnabledOutputs" xml:space="preserve"><value>Create the enabled output types for the selected video.</value></data>
+  <data name="Help.CancelGeneration" xml:space="preserve"><value>Cancel the current output generation.</value></data>
+  <data name="Help.OpenThumbnailFolderCommand" xml:space="preserve"><value>Open the folder containing the selected output file.</value></data>
+  <data name="Help.OpenFile" xml:space="preserve"><value>Open the selected output file in its associated application.</value></data>
+  <data name="Help.SelectedGeneratedFile" xml:space="preserve"><value>Select a generated file to open.</value></data>
+  <data name="Help.Remove" xml:space="preserve"><value>Remove the selected job from the queue.</value></data>
+  <data name="Help.Settings.Concurrency" xml:space="preserve"><value>Set the maximum number of concurrent jobs.</value></data>
+  <data name="Help.Level" xml:space="preserve"><value>Filter log entries by severity.</value></data>
+  <data name="Help.LogQuery" xml:space="preserve"><value>Search the displayed log entries.</value></data>
+  <data name="Help.CopySelected" xml:space="preserve"><value>Copy the selected log entry to the clipboard.</value></data>
+  <data name="Help.Correction.PreviewAspect" xml:space="preserve"><value>Change the aspect ratio of the corrected preview viewport.</value></data>
+  <data name="Help.Reset" xml:space="preserve"><value>Restore the saved default VR correction values.</value></data>
+  <data name="Help.Load" xml:space="preserve"><value>Apply the selected VR preset to the preview.</value></data>
+  <data name="Help.SelectedVrPreset" xml:space="preserve"><value>Choose a saved VR correction preset.</value></data>
+  <data name="Help.SavePreset" xml:space="preserve"><value>Save the current VR correction under the entered name.</value></data>
+  <data name="Help.Scope" xml:space="preserve"><value>Choose which videos or defaults receive the current VR correction.</value></data>
+  <data name="Help.ApplyToScope" xml:space="preserve"><value>Apply the current correction to the selected scope.</value></data>
+  <data name="Help.Enabled" xml:space="preserve"><value>Include this format when generating outputs or adding jobs.</value></data>
+  <data name="Help.Eye" xml:space="preserve"><value>Select the left eye, right eye, full frame, or automatic detection.</value></data>
+  <data name="Help.Projection" xml:space="preserve"><value>Select the projection that matches the geometry of the source video.</value></data>
+  <data name="Help.Fov" xml:space="preserve"><value>Set the field of view in degrees. A larger value shows more of the scene.</value></data>
+  <data name="Help.Yaw" xml:space="preserve"><value>Aim the view left or right in degrees.</value></data>
+  <data name="Help.Pitch" xml:space="preserve"><value>Aim the view up or down in degrees.</value></data>
+  <data name="Help.Roll" xml:space="preserve"><value>Rotate the view around its center in degrees.</value></data>
+  <data name="Help.Cols" xml:space="preserve"><value>Number of cells across the contact sheet.</value></data>
+  <data name="Help.Rows" xml:space="preserve"><value>Number of cells down the contact sheet.</value></data>
+  <data name="Help.Width" xml:space="preserve"><value>Width of the finished output in pixels.</value></data>
+  <data name="Help.Height" xml:space="preserve"><value>Height of the finished output in pixels.</value></data>
+  <data name="Help.Aspect" xml:space="preserve"><value>Aspect ratio of each image or grid cell, such as 16:9.</value></data>
+  <data name="Help.Gap" xml:space="preserve"><value>Space between cells in pixels.</value></data>
+  <data name="Help.Margin" xml:space="preserve"><value>Space around the outside of the grid in pixels.</value></data>
+  <data name="Help.ExcludeStart" xml:space="preserve"><value>Skip this many seconds at the beginning when sampling frames.</value></data>
+  <data name="Help.ExcludeEnd" xml:space="preserve"><value>Skip this many seconds at the end when sampling frames.</value></data>
+  <data name="Help.Background" xml:space="preserve"><value>Set the output background color, for example #101820.</value></data>
+  <data name="Help.Quality" xml:space="preserve"><value>Set the image encoding quality. Higher values generally produce larger files.</value></data>
+  <data name="Help.ShowTimestamps" xml:space="preserve"><value>Overlay the source time on sampled images.</value></data>
+  <data name="Help.ShowVideoInfo" xml:space="preserve"><value>Include source video metadata in the output.</value></data>
+  <data name="Help.Fps" xml:space="preserve"><value>Set the number of animation frames per second.</value></data>
+  <data name="Help.SceneMilliseconds" xml:space="preserve"><value>Set how long each slideshow image stays visible, in milliseconds.</value></data>
+  <data name="Help.SceneCount" xml:space="preserve"><value>Set the number of still images in the slideshow.</value></data>
+  <data name="Help.ClipCount" xml:space="preserve"><value>Set how many short clips are joined in the video preview.</value></data>
+  <data name="Help.ClipSeconds" xml:space="preserve"><value>Set the length of each sampled clip in seconds.</value></data>
+  <data name="Help.MotionSeconds" xml:space="preserve"><value>Set the duration of the moving contact sheet in seconds.</value></data>
+  <data name="Help.LoopAnimation" xml:space="preserve"><value>Repeat the animation after the last frame.</value></data>
+  <data name="Help.Cancel" xml:space="preserve"><value>Close settings and discard unsaved changes.</value></data>
+  <data name="Help.SaveSettings" xml:space="preserve"><value>Save settings and apply them to the current workspace.</value></data>
+  <data name="Help.Language" xml:space="preserve"><value>Choose 한국어 or English, or follow the Windows display language. Automatic uses English for other languages.</value></data>
+  <data name="Help.IncludeSubfoldersByDefault" xml:space="preserve"><value>Use recursive scanning by default when opening a folder.</value></data>
+  <data name="Help.Acceleration" xml:space="preserve"><value>Choose how the application decodes video.</value></data>
+  <data name="Help.Gpu" xml:space="preserve"><value>Choose the GPU adapter for hardware processing.</value></data>
+  <data name="Help.AllowCPUFallback" xml:space="preserve"><value>Allow software decoding when the selected hardware decoder is unavailable.</value></data>
+  <data name="Help.Concurrency" xml:space="preserve"><value>Set the maximum number of concurrent jobs.</value></data>
+  <data name="Help.EnableSelectedOutputByDefault" xml:space="preserve"><value>Enable the selected format by default for new work.</value></data>
+  <data name="Help.Pattern" xml:space="preserve"><value>Combine literal text and variables such as {filename} and {ext}.</value></data>
+  <data name="Help.InsertToken" xml:space="preserve"><value>Insert this variable into the last focused pattern field.</value></data>
+  <data name="Help.RestoreDefaults" xml:space="preserve"><value>Restore the four built-in filename patterns.</value></data>
+  <data name="Help.StorageMode" xml:space="preserve"><value>Choose where generated files are saved.</value></data>
+  <data name="Help.Subfolder" xml:space="preserve"><value>Enter a folder name relative to each source video folder.</value></data>
+  <data name="Help.Browse" xml:space="preserve"><value>Browse for an output folder.</value></data>
+  <data name="Help.OutputFolder" xml:space="preserve"><value>Enter an absolute local, mapped-drive, or UNC destination path.</value></data>
+  <data name="Help.PreserveRelativeFolderStructure" xml:space="preserve"><value>Recreate folders relative to the selected library root in the output folder.</value></data>
+  <data name="Help.Collision" xml:space="preserve"><value>Choose what happens when an output file already exists.</value></data>
+  <data name="Help.TimeoutSeconds" xml:space="preserve"><value>Set how long a network operation can wait before timing out.</value></data>
+  <data name="Help.Retries" xml:space="preserve"><value>Set the number of attempts after a retryable network failure.</value></data>
+  <data name="Help.RetryDelay" xml:space="preserve"><value>Set the delay between network retry attempts.</value></data>
+  <data name="Help.NetworkConcurrency" xml:space="preserve"><value>Limit how many network operations may read concurrently.</value></data>
+  <data name="Help.EnableCache" xml:space="preserve"><value>Allow local caching of eligible metadata, thumbnails, and processed frames.</value></data>
+  <data name="Help.CachePath" xml:space="preserve"><value>Set the local folder used to store cached data.</value></data>
+  <data name="Help.CacheMegabytes" xml:space="preserve"><value>Limit the cache size in megabytes.</value></data>
+  <data name="Help.ClearCache" xml:space="preserve"><value>Remove stored library metadata and list thumbnails.</value></data>
+  <data name="Help.SourceViewport" xml:space="preserve"><value>Click or drag to aim the viewport. Drag the square handle to resize it.</value></data>
+  <data name="Help.CorrectedViewport" xml:space="preserve"><value>Drag to move the view or scroll to adjust the field of view.</value></data>
+  <data name="Help.StartQueue" xml:space="preserve"><value>Start or resume pending jobs.</value></data>
+  <data name="Help.PauseQueue" xml:space="preserve"><value>Stop starting new videos. Active videos finish at a safe boundary.</value></data>
+  <data name="Help.CancelAll" xml:space="preserve"><value>Cancel active and pending jobs. Completed files are kept.</value></data>
+  <data name="Help.CancelSelectedJob" xml:space="preserve"><value>Cancel only the selected video job.</value></data>
+  <data name="Help.RetryQueue" xml:space="preserve"><value>Return failed, interrupted, or cancelled outputs of the selected video to the queue.</value></data>
+  <data name="Help.ClearQueue" xml:space="preserve"><value>Remove completed, skipped, and cancelled jobs from the list.</value></data>
+  <data name="Help.MoveQueueUp" xml:space="preserve"><value>Move the selected pending video earlier.</value></data>
+  <data name="Help.MoveQueueDown" xml:space="preserve"><value>Move the selected pending video later.</value></data>
+  <data name="Help.QueueFolder" xml:space="preserve"><value>Add every video at the current folder level.</value></data>
+  <data name="Help.QueueFolderTree" xml:space="preserve"><value>Add videos in the current folder and its subfolders.</value></data>
+  <data name="Help.QueueFiltered" xml:space="preserve"><value>Add videos visible after applying the current search and filter.</value></data>
+</root>

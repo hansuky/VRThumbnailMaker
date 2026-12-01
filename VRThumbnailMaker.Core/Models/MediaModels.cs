@@ -1,7 +1,7 @@
 namespace VRThumbnailMaker.Core.Models;
 
 public enum DecodeBackend { Cpu, Nvdec, D3D11Va, QuickSync }
-public enum FrameSeekMode { Keyframe, AtOrAfter }
+public enum FrameSeekMode { Keyframe, AtOrAfter, Previous }
 public enum StereoEye { None, Left, Right }
 public enum VrProjection { None, Equirectangular180, EquidistantFisheye180 }
 
@@ -31,8 +31,11 @@ public sealed record BgraFrame(int Width, int Height, TimeSpan Timestamp, byte[]
 }
 
 public sealed record VrTransform(StereoEye Eye, VrProjection Projection, double HorizontalFov, double Yaw, double Pitch,
-    double Roll, bool WideView = false)
+    double Roll, bool WideView = false, double OutputAspect = 16d / 9)
 {
     public double WideHalfAngleRadians => WideView && Projection != VrProjection.None
         ? Math.Min(HorizontalFov * 1.25, 178) * Math.PI / 360 : 0;
+    public (int Width, int Height) PreviewSize => OutputAspect >= 16d / 9
+        ? (960, (int)Math.Round(960 / OutputAspect))
+        : ((int)Math.Round(540 * OutputAspect), 540);
 }

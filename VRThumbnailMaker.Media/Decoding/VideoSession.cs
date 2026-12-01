@@ -7,7 +7,7 @@ using VRThumbnailMaker.Media.Rendering;
 
 namespace VRThumbnailMaker.Media.Decoding;
 
-public sealed unsafe class VideoSession : IDisposable
+public sealed unsafe partial class VideoSession : IDisposable
 {
     private readonly object gate = new();
     private readonly TimeSpan timeout;
@@ -66,6 +66,7 @@ public sealed unsafe class VideoSession : IDisposable
             budget.CancelAfter(timeout);
             input?.Begin(budget.Token);
             activeToken = budget.Token;
+            activeBudget = budget;
             try
             {
                 var result = action();
@@ -76,11 +77,63 @@ public sealed unsafe class VideoSession : IDisposable
             {
                 throw new TimeoutException($"Media operation exceeded {timeout.TotalSeconds:g} seconds.", error);
             }
-            finally { activeToken = default; input?.Begin(default); }
+            finally { activeBudget = null; activeToken = default; input?.Begin(default); }
         }
     }
 
     private CancellationToken activeToken;
+    private CancellationTokenSource? activeBudget;
+
+    internal Task PlayAsync(TimeSpan start, Func<double> speed, bool gpu, Func<VrTransform> transform,
+        Func<BgraFrame, VrTransform, BgraFrame> projectCpu, Action<BgraFrame, BgraFrame, long> present, CancellationToken token)
+        => Task.Run(() => Run(token, () =>
+        {
+            var target = Seek(start);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            TimeSpan? first = null;
+            double rate = 1;
+            var source = Metadata.Video;
+            var scale = Math.Min(1, Math.Min(960d / Math.Max(1, source.Width), 540d / Math.Max(1, source.Height)));
+            var width = Math.Max(1, (int)(source.Width * scale));
+            var height = Math.Max(1, (int)(source.Height * scale));
+            var identity = new VrTransform(StereoEye.None, VrProjection.None, 90, 0, 0, 0);
+            Decode(pts =>
+            {
+                if (pts + TimeSpan.FromTicks(1) < target) return false;
+                activeBudget!.CancelAfter(timeout);
+                var nextRate = speed();
+                if (first is null || Math.Abs(nextRate - rate) > .0001)
+                {
+                    first = pts;
+                    rate = nextRate;
+                    clock.Restart();
+                }
+                var due = (pts - first.Value) / rate;
+                if (clock.Elapsed - due > TimeSpan.FromMilliseconds(150)) return false;
+                var wait = due - clock.Elapsed;
+                if (wait > TimeSpan.Zero && activeToken.WaitHandle.WaitOne(wait))
+                    activeToken.ThrowIfCancellationRequested();
+
+                var original = !gpu ? ConvertFrame(pts, width, height) :
+                    Backend == DecodeBackend.Nvdec ? ProjectCudaFrame(pts, identity, width, height)
+                    : ProjectD3D11Frame(pts, identity, width, height);
+                BgraFrame corrected;
+                var view = transform();
+                var size = view.PreviewSize;
+                if (gpu && Backend == DecodeBackend.D3D11Va)
+                {
+                    var native = GetD3D11Context();
+                    native->Lock(native->LockContext);
+                    try { corrected = nativeRenderer!.Render(view, size.Width, size.Height); }
+                    finally { native->Unlock(native->LockContext); }
+                }
+                else
+                    corrected = gpu ? nativeRenderer!.Render(view, size.Width, size.Height) : projectCpu(original, view);
+                present(original, corrected, input!.BytesRead);
+                return false;
+            });
+            return true;
+        }), token);
 
     private void Open(string path, GpuAdapter? adapter)
     {
@@ -179,11 +232,13 @@ public sealed unsafe class VideoSession : IDisposable
     public Task<BgraFrame> ExtractAsync(TimeSpan time, FrameSeekMode mode, int maxWidth, int maxHeight, CancellationToken token = default)
         => Task.Run(() => Run(token, () => Extract(time, mode, maxWidth, maxHeight)), token);
 
-    public Task<BgraFrame> ExtractProjectedD3D11Async(TimeSpan time, VrTransform transform, int width, int height, CancellationToken token = default)
-        => ExtractProjectedAsync(time, transform, width, height, DecodeBackend.D3D11Va, token);
+    public Task<BgraFrame> ExtractProjectedD3D11Async(TimeSpan time, VrTransform transform, int width, int height, CancellationToken token = default,
+        FrameSeekMode mode = FrameSeekMode.AtOrAfter)
+        => ExtractProjectedAsync(time, transform, width, height, DecodeBackend.D3D11Va, token, mode);
 
-    public Task<BgraFrame> ExtractProjectedNvdecAsync(TimeSpan time, VrTransform transform, int width, int height, CancellationToken token = default)
-        => ExtractProjectedAsync(time, transform, width, height, DecodeBackend.Nvdec, token);
+    public Task<BgraFrame> ExtractProjectedNvdecAsync(TimeSpan time, VrTransform transform, int width, int height, CancellationToken token = default,
+        FrameSeekMode mode = FrameSeekMode.AtOrAfter)
+        => ExtractProjectedAsync(time, transform, width, height, DecodeBackend.Nvdec, token, mode);
 
     internal Task<BgraFrame> ProjectRetainedAsync(VrTransform transform, int width, int height, CancellationToken token)
         => Task.Run(() => Run(token, () =>
@@ -197,21 +252,13 @@ public sealed unsafe class VideoSession : IDisposable
         }), token);
 
     private Task<BgraFrame> ExtractProjectedAsync(TimeSpan time, VrTransform transform, int width, int height,
-        DecodeBackend required, CancellationToken token)
+        DecodeBackend required, CancellationToken token, FrameSeekMode mode)
         => Task.Run(() => Run(token, () =>
         {
             if (Backend != required) throw new NotSupportedException($"A {required} decoder session is required.");
-            var target = Seek(time);
-            BgraFrame? result = null;
-            Decode(pts =>
-            {
-                if (pts + TimeSpan.FromTicks(1) < target) return false;
-                result = Backend == DecodeBackend.D3D11Va
-                    ? ProjectD3D11Frame(pts, transform, width, height)
-                    : ProjectCudaFrame(pts, transform, width, height);
-                return true;
-            });
-            return result ?? throw new EndOfStreamException($"No D3D11 frame at {target}.");
+            return DecodeAt(time, mode, pts => Backend == DecodeBackend.D3D11Va
+                ? ProjectD3D11Frame(pts, transform, width, height)
+                : ProjectCudaFrame(pts, transform, width, height));
         }), token);
 
     private BgraFrame ProjectCudaFrame(TimeSpan pts, VrTransform transform, int width, int height)
@@ -353,13 +400,46 @@ public sealed unsafe class VideoSession : IDisposable
     }
 
     private BgraFrame Extract(TimeSpan time, FrameSeekMode mode, int maxWidth, int maxHeight)
+        => DecodeAt(time, mode, pts => ConvertFrame(pts, maxWidth, maxHeight));
+
+    private BgraFrame DecodeAt(TimeSpan time, FrameSeekMode mode, Func<TimeSpan, BgraFrame> render)
     {
+        if (mode == FrameSeekMode.Previous && time > TimeSpan.Zero)
+        {
+            Seek(time - TimeSpan.FromTicks(2));
+            var prior = ffmpeg.av_frame_alloc();
+            if (prior == null) throw new OutOfMemoryException();
+            TimeSpan? last = null;
+            try
+            {
+                Decode(pts =>
+                {
+                    if (pts + TimeSpan.FromTicks(1) >= time) return true;
+                    ffmpeg.av_frame_unref(prior);
+                    FfmpegRuntime.Check(ffmpeg.av_frame_ref(prior, frame), "Retain previous frame");
+                    last = pts;
+                    return false;
+                });
+                if (last is { } timestamp)
+                {
+                    ffmpeg.av_frame_move_ref(frame, prior);
+                    try { return render(timestamp); }
+                    finally { ffmpeg.av_frame_unref(frame); }
+                }
+            }
+            finally
+            {
+                var owned = prior;
+                ffmpeg.av_frame_free(&owned);
+            }
+        }
+
         var target = Seek(time);
         BgraFrame? result = null;
         Decode(pts =>
         {
             if (mode != FrameSeekMode.Keyframe && pts + TimeSpan.FromTicks(1) < target) return false;
-            result = ConvertFrame(pts, maxWidth, maxHeight);
+            result = render(pts);
             return true;
         });
         return result ?? throw new EndOfStreamException($"No decoded frame at {target}.");

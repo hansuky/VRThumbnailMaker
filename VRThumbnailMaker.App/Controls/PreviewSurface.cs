@@ -110,6 +110,14 @@ public sealed partial class PreviewSurface : FrameworkElement
                 }
                 var index = row * columns + column;
                 if (Sample) DrawScene(drawing, box, index);
+                else if (index == 0 && Frame is { } frame && box.Width > 0 && box.Height > 0)
+                {
+                    var scale = Math.Min(box.Width / frame.Width, box.Height / frame.Height);
+                    var widthFit = frame.Width * scale;
+                    var heightFit = frame.Height * scale;
+                    drawing.DrawImage(frame, new Rect(box.X + (box.Width - widthFit) / 2, box.Y + (box.Height - heightFit) / 2,
+                        widthFit, heightFit));
+                }
                 else drawing.DrawRectangle(Brush("#222D39"), new Pen(Brush("#35465A"), 1), box);
                 if (output.Timestamps && box.Width > 54 && box.Height > 25)
                     DrawLabel(drawing, Sample ? TimeSpan.FromSeconds(index * Duration / (rows * columns)).ToString(@"mm\:ss") : "—", box.BottomLeft + new Vector(5, -19));

@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using VRThumbnailMaker.App.Localization;
 using VRThumbnailMaker.App.ViewModels;
 using VRThumbnailMaker.App.Views;
 
@@ -7,22 +8,69 @@ namespace VRThumbnailMaker.App;
 
 public partial class MainWindow : Window
 {
-    private readonly WorkspaceViewModel workspace = new();
+    private readonly WorkspaceViewModel workspace;
     private GridLength libraryWidth;
     private GridLength inspectorWidth;
+    private bool closing;
+    private bool mediaClosed;
 
-    public MainWindow()
+    public MainWindow() : this(new WorkspaceViewModel()) { }
+
+    internal MainWindow(WorkspaceViewModel workspace)
     {
+        this.workspace = workspace;
+        UiLanguage.Current.Apply(workspace.Settings.Language);
         InitializeComponent();
+        workspace.Selection = MediaList.SelectedItems;
         DataContext = workspace;
         Loaded += InitializeMedia;
-        Closed += (_, _) => _ = workspace.CloseMediaAsync();
+        Closing += CloseWorkspace;
+    }
+
+    private async void CloseWorkspace(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (mediaClosed) return;
+        e.Cancel = true;
+        if (closing) return;
+        var finish = true;
+        if (workspace.HasActiveQueue)
+        {
+            var preference = workspace.Settings.QueueExitBehavior;
+            if (preference == "Cancel jobs and exit") finish = false;
+            else if (preference != "Finish jobs and exit")
+            {
+                var choice = MessageBox.Show(this,
+                    UiLanguage.Text("Queue is running. Yes: finish and exit. No: cancel jobs and exit."),
+                    UiLanguage.Text("Queue"), MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+                if (choice == MessageBoxResult.Cancel) return;
+                finish = choice == MessageBoxResult.Yes;
+            }
+        }
+        closing = true;
+        try
+        {
+            await workspace.CloseQueueAsync(finish);
+            await workspace.CloseMediaAsync();
+            await workspace.SaveRecentFoldersAsync();
+        }
+        catch (Exception error) { System.Diagnostics.Trace.TraceError(error.ToString()); }
+        finally
+        {
+            await System.Windows.Threading.Dispatcher.Yield();
+            mediaClosed = true;
+            if (!Dispatcher.HasShutdownStarted) Close();
+        }
     }
 
     private async void InitializeMedia(object sender, RoutedEventArgs e)
     {
         Loaded -= InitializeMedia;
+        _ = workspace.RestoreQueueAsync();
+        _ = workspace.DiscoverDrivesAsync();
         await workspace.InitializeMediaAsync();
+        foreach (var item in MediaList.Items.OfType<MediaItem>())
+            if (MediaList.ItemContainerGenerator.ContainerFromItem(item) is not null)
+                _ = workspace.LoadLibraryItemAsync(item);
     }
 
     private void OpenSettings(object sender, RoutedEventArgs e)
@@ -31,10 +79,40 @@ public partial class MainWindow : Window
         settings.ShowDialog();
     }
 
+    private void SeekDragStarted(object sender, System.Windows.Controls.Primitives.DragStartedEventArgs e) =>
+        workspace.StartSeekDrag();
+
+    private void SeekDragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e) =>
+        workspace.FinishSeekDrag();
+
     private void FolderChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
     {
         if (e.NewValue is LibraryFolder folder && workspace.SelectFolderCommand.CanExecute(folder))
             workspace.SelectFolderCommand.Execute(folder);
+    }
+
+    private async void FolderExpanded(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is TreeViewItem { DataContext: LibraryFolder folder })
+            await workspace.ExpandFolderAsync(folder);
+    }
+
+    private async void LoadMediaRow(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: MediaItem item })
+            await workspace.LoadLibraryItemAsync(item);
+    }
+
+    private async void MediaRowChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.OldValue is MediaItem prior) prior.LibraryVisible = false;
+        if (sender is FrameworkElement { IsLoaded: true } && e.NewValue is MediaItem item)
+            await workspace.LoadLibraryItemAsync(item);
+    }
+
+    private void UnloadMediaRow(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: MediaItem item }) item.LibraryVisible = false;
     }
 
     private void ToggleLibrary(object sender, RoutedEventArgs e) =>

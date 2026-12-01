@@ -40,6 +40,8 @@ public sealed class NativeMediaIntegrationTests(ITestOutputHelper output)
         var nearby = await video.ExtractAsync(position, FrameSeekMode.Keyframe, 320, 180, TestContext.Current.CancellationToken);
         Assert.InRange(exact.Timestamp.TotalSeconds, 2.2, 2.24);
         Assert.InRange(nearby.Timestamp.TotalSeconds, 1.9, 2.01);
+        var previous = await video.ExtractAsync(exact.Timestamp, FrameSeekMode.Previous, 320, 180, TestContext.Current.CancellationToken);
+        Assert.InRange(previous.Timestamp.TotalSeconds, 2.16, 2.17);
         Assert.Equal(320 * 160 * 4, exact.Pixels.Length);
         var frames = new List<TimeSpan>();
         await video.ExtractManyAsync([TimeSpan.Zero, position], FrameSeekMode.AtOrAfter, 320, 180, frame => frames.Add(frame.Timestamp), TestContext.Current.CancellationToken);

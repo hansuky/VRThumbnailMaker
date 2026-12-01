@@ -24,9 +24,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject
     public ObservableCollection<LogEntry> Logs { get; } = [];
     [ObservableProperty] private ICollectionView mediaView;
     public ICollectionView LogView { get; }
-    public string[] Filters { get; } = ["All videos", "Sample only", "Disk only"];
+    public string[] Filters { get; } = ["All videos", "Has output", "No output"];
     public string[] Levels { get; } = ["All levels", "Info", "Error"];
-    public string[] Scopes { get; } = ["This video", "This folder", "All videos"];
+    public string[] Scopes { get; } = ["This video", "Selected videos", "This folder", "Queued videos", "Global defaults"];
     public string[] Eyes => VrOptions.Eyes;
     public string[] Projections => VrOptions.Projections;
 
@@ -63,30 +63,28 @@ public sealed partial class WorkspaceViewModel : ObservableObject
     public string? LibraryRoot => SelectedMedia is null ? null : libraryRoot;
     public const string DefaultSample = @"C:\Sample Media\Alpine\Alpine Lake.mp4";
 
-    public WorkspaceViewModel()
+    public WorkspaceViewModel() : this(null) { }
+
+    internal WorkspaceViewModel(Infrastructure.Caching.QueueStore? storage)
     {
+        if (storage is not null) queueStore = storage;
         settings = UserSettings.Load(out var error);
+        foreach (var folder in settings.RecentFolders.Take(12)) RecentFolders.Add(folder);
         Correction.PropertyChanged += (_, _) =>
         {
             RefreshPlan();
             OnPropertyChanged(nameof(ViewportTransform));
             RequestProjection();
+            RefreshThumbnailPreview();
         };
         AttachOutputs();
-        Media =
-        [
-            new(DefaultSample, "7680 × 3840  ·  HEVC  ·  02:48", true, 168),
-            new(@"C:\Sample Media\Alpine\Glacier Valley.mkv", "5760 × 2880  ·  HEVC  ·  04:16", true, 256),
-            new(@"C:\Sample Media\Alpine\Pine Ridge.mp4", "3840 × 1920  ·  H.264  ·  01:56", true, 116)
-        ];
+        Media = [];
         mediaView = CreateMediaView();
         LogView = CollectionViewSource.GetDefaultView(Logs);
         LogView.Filter = item => item is LogEntry entry && (Level == "All levels" || entry.Level == Level) &&
             $"{entry.Subject} {entry.Message}".Contains(LogQuery, StringComparison.OrdinalIgnoreCase);
-        Folders.Add(new(@"C:\Sample Media\Alpine", false));
-        Folders.Add(new(@"\\NAS\VR180", true));
-        SelectedMedia = Media[0];
-        AddLog("Info", "Workspace", "Sample library loaded. Continuous playback and batch processing are offline.");
+        Status = "Choose a folder or enter a local or UNC path";
+        Connection = "No folder open";
         LoadVrPresets();
         if (error is not null) AddLog("Error", "Settings", error);
     }
@@ -95,8 +93,10 @@ public sealed partial class WorkspaceViewModel : ObservableObject
     {
         var view = CollectionViewSource.GetDefaultView(Media);
         view.Filter = item => item is MediaItem media &&
-            (Filter != "Sample only" || media.Sample) && (Filter != "Disk only" || !media.Sample) &&
+            (Filter != "Has output" || media.OutputStatus.EndsWith("matching output(s)", StringComparison.Ordinal)) &&
+            (Filter != "No output" || media.OutputStatus == "No matching output found") &&
             media.Name.Contains(Query, StringComparison.OrdinalIgnoreCase);
+        SortLibrary(view);
         return view;
     }
 
@@ -106,13 +106,19 @@ public sealed partial class WorkspaceViewModel : ObservableObject
             option.PropertyChanged += OutputChanged;
     }
 
-    private void OutputChanged(object? sender, PropertyChangedEventArgs e) => RefreshPlan();
+    private void OutputChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        RefreshPlan();
+        if (ReferenceEquals(sender, CurrentOutput) && e.PropertyName != nameof(OutputOption.Enabled))
+            RefreshThumbnailPreview();
+    }
 
     public void ApplySettings(UserSettings updated)
     {
         foreach (var option in Settings.Outputs)
             option.PropertyChanged -= OutputChanged;
         Settings = updated;
+        OnPropertyChanged(nameof(GpuName));
         AttachOutputs();
         OnPropertyChanged(nameof(CurrentOutput));
         RefreshCorrection();
@@ -120,6 +126,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
         ClearFrame();
         RequestFrame(immediate: true);
         Status = "Settings saved";
+        RefreshThumbnailPreview();
         AddLog("Info", "Settings", Status);
     }
 
@@ -130,16 +137,20 @@ public sealed partial class WorkspaceViewModel : ObservableObject
     partial void OnSeekChanged(double value)
     {
         OnPropertyChanged(nameof(Position));
+        if (updatingPlayhead || seekDragging) return;
+        CancelPlayback();
         RequestFrame();
     }
     partial void OnOutputTabChanged(int value)
     {
         OnPropertyChanged(nameof(CurrentOutput));
         RefreshPlan();
+        RefreshThumbnailPreview();
     }
 
     partial void OnSelectedMediaChanged(MediaItem? value)
     {
+        RefreshThumbnailPreview();
         ClearFrame();
         FrameStatus = mediaReady ? "Select a video" : VideoProcessingStatus;
         Seek = 0;
@@ -156,24 +167,40 @@ public sealed partial class WorkspaceViewModel : ObservableObject
         var path = SelectedMedia?.Path;
         if (path is not null && videoOptions.TryGetValue(path, out var individual))
             Correction.Load(individual);
-        else if (path is not null && folderOptions.TryGetValue(Path.GetDirectoryName(path)!, out var folder))
+        else if (path is not null && FolderCorrection(path) is { } folder)
             Correction.Load(folder);
         else
             Correction.Load(Settings.Vr);
+    }
+
+    private VrOptions? FolderCorrection(string path)
+    {
+        for (var parent = Path.GetDirectoryName(path); !string.IsNullOrEmpty(parent); parent = Path.GetDirectoryName(parent))
+            if (folderOptions.TryGetValue(parent, out var options)) return options;
+        return null;
     }
 
     [RelayCommand]
     private void ResetVr() => Correction.Load(Settings.Vr);
 
     [RelayCommand]
-    private void ApplyVr()
+    private void ApplyVr(IList? selection)
     {
-        if (Scope == "All videos")
+        if (Scope == "Global defaults")
             Settings.Vr.Load(Correction);
+        else if (Scope == "Selected videos")
+        {
+            if (selection is null || selection.Count == 0) return;
+            foreach (var item in selection.OfType<MediaItem>()) videoOptions[item.Path] = Correction.Copy();
+        }
+        else if (Scope == "Queued videos")
+        {
+            if (!ApplyQueuedCorrection()) return;
+        }
         else if (SelectedMedia is { } media)
         {
             if (Scope == "This folder")
-                folderOptions[Path.GetDirectoryName(media.Path)!] = Correction.Copy();
+                folderOptions[libraryRoot ?? Path.GetDirectoryName(media.Path)!] = Correction.Copy();
             else
                 videoOptions[media.Path] = Correction.Copy();
         }
@@ -188,7 +215,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
     [RelayCommand]
     private async Task BrowseAsync()
     {
-        var picker = new Microsoft.Win32.OpenFolderDialog { Title = "Open media folder" };
+        var picker = new Microsoft.Win32.OpenFolderDialog { Title = Localization.UiLanguage.Text("Open media folder") };
         if (picker.ShowDialog() == true)
         {
             PathEntry = picker.FolderName;
@@ -200,6 +227,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
 
     private async Task ScanAsync(string input)
     {
+        ResetLibraryProbes();
         scanCancellation?.Cancel();
         using var cancellation = new CancellationTokenSource();
         scanCancellation = cancellation;
@@ -232,10 +260,10 @@ public sealed partial class WorkspaceViewModel : ObservableObject
             var folder = FindFolder(Folders, path);
             if (folder is null)
             {
-                folder = new(path, result.Network);
+                folder = NewFolder(path, result.Network);
                 Folders.Add(folder);
             }
-            PopulateFolders(folder, result.Items);
+            RememberFolder(path);
             Media = result.Items;
             MediaView = CreateMediaView();
             SelectedMedia = MediaView.Cast<MediaItem>().FirstOrDefault();
@@ -277,45 +305,24 @@ public sealed partial class WorkspaceViewModel : ObservableObject
         return null;
     }
 
-    private static void PopulateFolders(LibraryFolder root, IEnumerable<MediaItem> items)
-    {
-        var folders = new Dictionary<string, LibraryFolder>(StringComparer.OrdinalIgnoreCase) { [root.Path] = root };
-        foreach (var item in items)
-        {
-            var directory = Path.GetDirectoryName(item.Path)!;
-            var relative = Path.GetRelativePath(root.Path, directory);
-            if (relative == ".") continue;
-            var parent = root;
-            foreach (var name in relative.Split(Path.DirectorySeparatorChar))
-            {
-                var path = Path.Combine(parent.Path, name);
-                if (!folders.TryGetValue(path, out var child))
-                {
-                    child = parent.Children.FirstOrDefault(existing => existing.Path.Equals(path, StringComparison.OrdinalIgnoreCase));
-                    if (child is null)
-                    {
-                        child = new(path, root.Network, IsChild: true);
-                        parent.Children.Add(child);
-                    }
-                    folders[path] = child;
-                }
-                parent = child;
-            }
-        }
-    }
-
     private static async Task ReadFileDetailsAsync(IEnumerable<MediaItem> items, string root, UserSettings settings, CancellationToken token)
     {
         foreach (var batch in items.Chunk(32))
         {
             var updates = await Task.Run(() =>
             {
-                var results = new List<(MediaItem Item, string Details, string Output)>();
+                var results = new List<(MediaItem Item, string Details, string Output, (long Size, long Stamp)? Identity)>();
                 foreach (var item in batch)
                 {
                     token.ThrowIfCancellationRequested();
                     var details = "File size unavailable";
-                    try { details = $"{new FileInfo(item.Path).Length / (1024d * 1024):N1} MiB · Select to inspect"; }
+                    (long Size, long Stamp)? identity = null;
+                    try
+                    {
+                        var file = new FileInfo(item.Path);
+                        identity = (file.Length, file.LastWriteTimeUtc.Ticks);
+                        details = $"{identity.Value.Size / (1024d * 1024):N1} MiB · Select to inspect";
+                    }
                     catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
                     int found = 0;
                     int resolved = 0;
@@ -332,7 +339,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
                     }
                     var output = found > 0 ? $"{found} matching output(s)" :
                         resolved == settings.Rules.Length ? "No matching output found" : "Output check incomplete";
-                    results.Add((item, details, output));
+                    results.Add((item, details, output, identity));
                 }
                 return results;
             }, token);
@@ -340,6 +347,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
             foreach (var update in updates)
             {
                 update.Item.SetFileDetails(update.Details);
+                update.Item.Identity = update.Identity;
                 update.Item.OutputStatus = update.Output;
             }
         }
@@ -348,7 +356,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
     [RelayCommand]
     private async Task SelectFolderAsync(LibraryFolder? folder)
     {
-        if (folder is null || folder.Path == @"C:\Sample Media\Alpine" || folder.Path == @"\\NAS\VR180") return;
+        if (folder is null || string.IsNullOrEmpty(folder.Path)) return;
         PathEntry = folder.Path;
         await ScanAsync(folder.Path);
     }
@@ -358,13 +366,21 @@ public sealed partial class WorkspaceViewModel : ObservableObject
     {
         var items = selection?.OfType<MediaItem>().ToArray() ?? [];
         if (items.Length == 0 && SelectedMedia is { } current) items = [current];
+        Enqueue(items);
+    }
+
+    private void Enqueue(MediaItem[] items)
+    {
+        if (!QueueReady || queueClosing) return;
+        items = items.Where(item => !item.Sample).ToArray();
         var enabled = Enumerable.Range(0, Settings.Outputs.Length).Where(i => Settings.Outputs[i].Enabled).ToArray();
         if (items.Length == 0 || enabled.Length == 0)
         {
             Status = "Select videos and at least one output.";
             return;
         }
-        var destinations = Jobs.SelectMany(job => job.Outputs).Select(output => output.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var destinations = Jobs.SelectMany(job => job.Outputs).SelectMany(output => new[] { output.Path, output.ResultPath ?? output.Path })
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var sourcePaths = Media.Concat(items).Select(item => item.Path).Concat(Jobs.Select(job => job.Source))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var snapshot = Settings.Copy();
@@ -375,7 +391,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
             {
                 var correction = item == SelectedMedia ? Correction.Copy()
                     : videoOptions.GetValueOrDefault(item.Path)?.Copy()
-                        ?? folderOptions.GetValueOrDefault(Path.GetDirectoryName(item.Path)!)?.Copy() ?? Settings.Vr.Copy();
+                        ?? FolderCorrection(item.Path)?.Copy() ?? Settings.Vr.Copy();
                 var outputs = new List<QueueOutput>();
                 foreach (var index in enabled)
                 {
@@ -384,30 +400,42 @@ public sealed partial class WorkspaceViewModel : ObservableObject
                         throw new ArgumentException($"Conflicting destination: {output.Path}");
                     outputs.Add(output);
                 }
-                pending.Add(new(item.Path, item.Sample, outputs, correction, snapshot.Collision));
+                pending.Add(new(item.Path, item.Sample, outputs, correction, snapshot.Collision)
+                {
+                    SourceSize = item.Identity?.Size,
+                    SourceStamp = item.Identity?.Stamp
+                });
             }
         }
-        catch (ArgumentException error)
+        catch (Exception error) when (error is ArgumentException or PathTooLongException or NotSupportedException)
         {
             Status = error.Message;
             AddLog("Error", "Queue", error.Message);
+            MessageBox.Show(Application.Current.MainWindow, error.Message, Localization.UiLanguage.Text("Queue"), MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
+        var count = pending.Sum(job => job.Outputs.Count);
+        if (MessageBox.Show(Application.Current.MainWindow, Localization.UiLanguage.Format("Queue {0} video(s) and {1} output(s)?", pending.Count, count),
+            Localization.UiLanguage.Text("Queue"), MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         foreach (var job in pending) Jobs.Add(job);
         SelectedJob = pending[0];
         Tab = 2;
-        Status = $"{pending.Count} video(s) queued · engine offline";
+        Status = Localization.UiLanguage.Format("{0} video(s) queued", pending.Count);
         AddLog("Info", "Queue", Status);
+        QueueChanged();
+        _ = SaveQueueAsync();
     }
 
     [RelayCommand]
     private void RemoveJob()
     {
-        if (SelectedJob is { } job)
+        if (SelectedJob is { } job && !activeJobs.ContainsKey(job))
         {
             Jobs.Remove(job);
             AddLog("Info", job.Name, "Removed from queue.");
             SelectedJob = Jobs.FirstOrDefault();
+            QueueChanged();
+            _ = SaveQueueAsync();
         }
     }
 
@@ -426,7 +454,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
     {
         var option = settings.Outputs[index];
         var filename = settings.Rules[index].Resolve(source, option, correction);
-        return new(option.Title, settings.ResolveOutput(source, libraryRoot, filename), option);
+        return new(option.Title, settings.ResolveOutput(source, libraryRoot, filename), option) { Pattern = settings.Rules[index].Pattern };
     }
 
     private void RefreshPlan()

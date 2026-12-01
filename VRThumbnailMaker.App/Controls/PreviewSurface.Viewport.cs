@@ -46,7 +46,8 @@ public sealed partial class PreviewSurface
             Quaternion.CreateFromAxisAngle(Vector3.UnitX, -Radians(view.Pitch)) *
             Quaternion.CreateFromAxisAngle(Vector3.UnitZ, Radians(view.Roll));
         var horizontal = MathF.Tan(Radians(view.HorizontalFov) / 2);
-        var vertical = horizontal * 540 / 960;
+        var size = view.PreviewSize;
+        var vertical = horizontal * size.Height / size.Width;
         var wide = (float)view.WideHalfAngleRadians;
         Point? Project(float x, float y)
         {

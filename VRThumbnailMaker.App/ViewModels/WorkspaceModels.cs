@@ -12,6 +12,11 @@ public sealed partial class MediaItem(string path, string details, bool sample =
     public string Name => System.IO.Path.GetFileName(Path);
     [ObservableProperty] private string details = details;
     [ObservableProperty] private string outputStatus = sample ? "Sample · no output" : "Output check pending";
+    [ObservableProperty] private System.Windows.Media.Imaging.BitmapSource? thumbnail;
+    internal bool LibraryLoading { get; set; }
+    internal bool LibraryLoaded { get; set; }
+    internal bool LibraryVisible { get; set; }
+    internal (long Size, long Stamp)? Identity { get; set; }
 
     private bool hasVideoDetails;
 
@@ -30,21 +35,47 @@ public sealed partial class MediaItem(string path, string details, bool sample =
 
 public sealed record LibraryFolder(string Path, bool Network, bool IsChild = false)
 {
+    internal bool Loaded { get; set; }
     public System.Collections.ObjectModel.ObservableCollection<LibraryFolder> Children { get; } = [];
     public string Label => IsChild ? System.IO.Path.GetFileName(Path) : $"{(Network ? "Network" : "Local")}  ·  {Path}";
 }
 
-public sealed record QueueOutput(string Label, string Path, OutputOption Settings)
+public sealed partial class QueueOutput(string label, string path, OutputOption settings) : ObservableObject
 {
-    public string Status => "Waiting";
-    public int Progress => 0;
+    public string Label { get; } = label;
+    public string Path { get; private set; } = path;
+    internal void SetPath(string value) { Path = value; OnPropertyChanged(nameof(Path)); }
+    public OutputOption Settings { get; } = settings;
+    public string Pattern { get; init; } = "";
+    [ObservableProperty] private string status = "Pending";
+    [ObservableProperty] private int progress;
+    [ObservableProperty] private string? resultPath;
+    [ObservableProperty] private string? error;
+    public string? CollisionOverride { get; set; }
+    public bool RetryRequested { get; set; }
+    public DateTimeOffset? Started { get; set; }
+    public DateTimeOffset? Finished { get; set; }
 }
 
-public sealed record QueueItem(string Source, bool Sample, IReadOnlyList<QueueOutput> Outputs, VrOptions Correction, string Collision)
+public sealed partial class QueueItem(string source, bool sample, IReadOnlyList<QueueOutput> outputs, VrOptions correction, string collision) : ObservableObject
 {
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public string Source { get; } = source;
+    public bool Sample { get; } = sample;
+    public IReadOnlyList<QueueOutput> Outputs { get; } = outputs;
+    public VrOptions Correction { get; set; } = correction;
+    public string Collision { get; } = collision;
+    public DateTimeOffset Registered { get; init; } = DateTimeOffset.Now;
+    public DateTimeOffset? Started { get; set; }
+    public DateTimeOffset? Finished { get; set; }
+    public long? SourceSize { get; set; }
+    public long? SourceStamp { get; set; }
+    public int Retries { get; set; }
     public string Name => Path.GetFileName(Source);
-    public string Status => Sample ? "Sample · not started" : "Waiting · engine offline";
-    public int Progress => 0;
+    [ObservableProperty] private string status = "Pending";
+    [ObservableProperty] private int progress;
+    [ObservableProperty] private string stage = "";
+    [ObservableProperty] private string elapsed = "";
 }
 
 public sealed record LogEntry(string Time, string Level, string Subject, string Message);
@@ -62,14 +93,18 @@ public sealed partial class VrOptions : ObservableObject
     public static string[] Projections { get; } = ["Auto", "Fisheye 180°", "Equirectangular 180°", "None"];
 
     [ObservableProperty] private bool wideView;
+    [ObservableProperty] private string previewAspect = "16:9";
 
-    public VrOptions Copy() => new() { Eye = Eye, Projection = Projection, Fov = Fov, Yaw = Yaw, Pitch = Pitch, Roll = Roll, WideView = WideView };
+    public static string[] PreviewAspects { get; } = ["16:9", "4:3", "1:1", "9:16", "21:9"];
+
+    public VrOptions Copy() => new() { Eye = Eye, Projection = Projection, Fov = Fov, Yaw = Yaw, Pitch = Pitch, Roll = Roll, WideView = WideView, PreviewAspect = PreviewAspect };
 
     public void Load(VrOptions source)
     {
         Eye = source.Eye;
         Projection = source.Projection;
         WideView = source.WideView;
+        PreviewAspect = source.PreviewAspect;
         Fov = source.Fov;
         Yaw = source.Yaw;
         Pitch = source.Pitch;
@@ -95,6 +130,10 @@ public sealed partial class OutputOption : ObservableObject
     [ObservableProperty] private int height = 1080;
     [ObservableProperty] private string aspect = "16:9";
     [ObservableProperty] private int gap = 4;
+    [ObservableProperty] private int margin = 8;
+    [ObservableProperty] private int sceneCount = 12;
+    [ObservableProperty] private double excludeStart;
+    [ObservableProperty] private double excludeEnd;
     [ObservableProperty] private string background = "#101318";
     [ObservableProperty] private bool timestamps = true;
     [ObservableProperty] private bool videoInfo;
@@ -123,7 +162,7 @@ public sealed partial class NamingRule : ObservableObject
 
     public static string[] Tokens { get; } = ["filename", "type", "cols", "rows", "width", "height", "eye", "fov", "fps", "date", "ext"];
 
-    public string Resolve(string source, OutputOption output, VrOptions vr)
+    public string Resolve(string source, OutputOption output, VrOptions vr, DateTime? date = null)
     {
         Dictionary<string, string?> values = new(StringComparer.Ordinal)
         {
@@ -134,7 +173,7 @@ public sealed partial class NamingRule : ObservableObject
             ["width"] = output.Width.ToString(), ["height"] = output.Height.ToString(),
             ["eye"] = vr.Eye.ToLowerInvariant(), ["fov"] = FormattableString.Invariant($"{vr.Fov:0.#}"),
             ["fps"] = output.HasFps ? output.Fps.ToString() : null,
-            ["date"] = DateTime.Today.ToString("yyyy-MM-dd")
+            ["date"] = (date ?? DateTime.Today).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
         };
 
         var result = Regex.Replace(Pattern, @"\{([^{}]+)\}", match =>

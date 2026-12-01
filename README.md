@@ -4,7 +4,7 @@
 
 ## 현재 상태
 
-Phase 3에서 FFmpeg 네이티브 입력·메타데이터·Seek, GPU 디코딩·보정, libwebp 인코딩을 검증했습니다. [FFmpeg 공유 DLL을 설치](docs/native-media.md)하면 기존 WPF의 VR Preview에서 로컬 영상의 단일 프레임과 보정 결과를 확인할 수 있습니다. 연속 재생과 일괄 생성은 후속 단계 범위입니다.
+Phase 5에서 선택한 영상의 정적 Contact Sheet, 장면 전환 WebP, 동영상 미리보기 WebP, 움직이는 Contact Sheet를 미리보고 저장할 수 있습니다. [FFmpeg 공유 DLL을 설치](docs/native-media.md)하면 로컬 영상 또는 Windows에서 접근 가능한 UNC 경로를 열어 원본과 보정 결과를 확인할 수 있습니다. 목록 썸네일과 메타데이터는 원본 크기와 수정 시간을 기준으로 SQLite에 캐시합니다. 작업 큐 일괄 실행은 Phase 6 범위입니다.
 
 - 원본 SBS와 보정 결과를 같은 시점에서 비교하고, 재생 중이나 일시 정지 상태에서 FOV와 시점을 조절하는 것이 목표입니다.
 - 정적 Contact Sheet, 장면 전환형 Animated WebP, 영상 구간형 Animated WebP, 움직이는 Contact Sheet를 개별 또는 복수로 생성합니다.
