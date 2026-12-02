@@ -45,7 +45,7 @@ public sealed partial class PreviewSurface
         var rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, Radians(view.Yaw)) *
             Quaternion.CreateFromAxisAngle(Vector3.UnitX, -Radians(view.Pitch)) *
             Quaternion.CreateFromAxisAngle(Vector3.UnitZ, Radians(view.Roll));
-        var horizontal = MathF.Tan(Radians(view.HorizontalFov) / 2);
+        var horizontal = MathF.Tan(Radians(view.PerspectiveFov) / 2);
         var size = view.PreviewSize;
         var vertical = horizontal * size.Height / size.Width;
         var wide = (float)view.WideHalfAngleRadians;
@@ -116,7 +116,7 @@ public sealed partial class PreviewSurface
     private void ResizeViewport(Point point)
     {
         if (Correction is not { } correction) return;
-        correction.Fov = Math.Clamp(resizeStartFov + Vector.Multiply(point - resizeStart, resizeAxis) * degreesPerPixel, 20, 150);
+        correction.Fov = Math.Clamp(resizeStartFov + Vector.Multiply(point - resizeStart, resizeAxis) * degreesPerPixel, 20, VrTransform.MaximumHorizontalFov);
     }
 
     private bool MoveViewport(Point point, bool clamp)

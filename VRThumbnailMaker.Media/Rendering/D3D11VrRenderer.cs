@@ -144,7 +144,7 @@ public sealed unsafe class D3D11VrRenderer : IDisposable
     public BgraFrame Render(VrTransform transform, int width, int height)
     {
         if (width is < 1 or > 8192 || height is < 1 or > 8192) throw new ArgumentOutOfRangeException(nameof(width));
-        if (!double.IsFinite(transform.HorizontalFov) || transform.HorizontalFov is <= 0 or >= 179 ||
+        if (!double.IsFinite(transform.HorizontalFov) || transform.HorizontalFov is <= 0 or > VrTransform.MaximumHorizontalFov ||
             !double.IsFinite(transform.Yaw) || !double.IsFinite(transform.Pitch) || !double.IsFinite(transform.Roll) ||
             !Enum.IsDefined(transform.Eye) || !Enum.IsDefined(transform.Projection))
             throw new ArgumentException("Invalid projection parameters.", nameof(transform));
@@ -160,7 +160,7 @@ public sealed unsafe class D3D11VrRenderer : IDisposable
                 ResizeTarget(width, height);
                 var values = new ShaderConstants
                 {
-                    TanHalfFov = MathF.Tan(Radians(transform.HorizontalFov) / 2),
+                    TanHalfFov = MathF.Tan(Radians(transform.PerspectiveFov) / 2),
                     InverseAspect = (float)height / width,
                     Yaw = Radians(transform.Yaw),
                     Pitch = Radians(transform.Pitch),

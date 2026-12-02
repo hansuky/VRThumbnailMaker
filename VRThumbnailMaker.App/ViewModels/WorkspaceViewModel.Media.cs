@@ -237,7 +237,7 @@ public sealed partial class WorkspaceViewModel
             _ => VrProjection.None
         };
         // The spherical enum alone does not establish the angular coverage of an equirectangular stream.
-        return new(eye, projection, Math.Clamp(correction.Fov, 20, 150), correction.Yaw, correction.Pitch, correction.Roll,
+        return new(eye, projection, Math.Clamp(correction.Fov, 20, VrTransform.MaximumHorizontalFov), correction.Yaw, correction.Pitch, correction.Roll,
             correction.WideView, correction.PreviewAspect switch
             {
                 "4:3" => 4d / 3, "1:1" => 1, "9:16" => 9d / 16, "21:9" => 21d / 9, _ => 16d / 9

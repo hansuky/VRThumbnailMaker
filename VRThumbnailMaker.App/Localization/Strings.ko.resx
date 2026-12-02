@@ -241,7 +241,7 @@
   <data name="Help.Enabled" xml:space="preserve"><value>결과물 생성이나 작업 추가 시 이 형식을 포함합니다.</value></data>
   <data name="Help.Eye" xml:space="preserve"><value>왼쪽, 오른쪽, 전체 화면 또는 자동 감지를 선택합니다.</value></data>
   <data name="Help.Projection" xml:space="preserve"><value>원본 영상의 형태에 맞는 투영 방식을 선택합니다.</value></data>
-  <data name="Help.Fov" xml:space="preserve"><value>시야각을 도 단위로 설정합니다. 값이 클수록 더 넓은 범위가 보입니다.</value></data>
+  <data name="Help.Fov" xml:space="preserve"><value>수평 시야각을 20~200°로 조절합니다. 150°를 넘으면 원통형으로 펼치며, 원본에 담기지 않은 영역은 검게 표시됩니다.</value></data>
   <data name="Help.Yaw" xml:space="preserve"><value>좌우 시점을 도 단위로 조절합니다.</value></data>
   <data name="Help.Pitch" xml:space="preserve"><value>상하 시점을 도 단위로 조절합니다.</value></data>
   <data name="Help.Roll" xml:space="preserve"><value>화면 중심을 기준으로 회전 각도를 조절합니다.</value></data>
@@ -385,9 +385,28 @@
   <data name="WebP slideshow" xml:space="preserve"><value>장면 전환 WebP</value></data>
   <data name="Short WebP clips" xml:space="preserve"><value>짧은 영상 구간 WebP</value></data>
   <data name="Moving WebP grid" xml:space="preserve"><value>움직이는 WebP 그리드</value></data>
-  <data name="Help.LoadOutputPreset" xml:space="preserve"><value>프리셋의 출력 형식과 옵션을 현재 작업 공간에 적용합니다.</value></data>
-  <data name="Help.SaveOutputPreset" xml:space="preserve"><value>활성화된 형식과 전체 출력 옵션을 입력한 이름으로 저장합니다.</value></data>
+  <data name="Help.LoadOutputPreset" xml:space="preserve"><value>현재 출력 탭에 프리셋을 적용합니다. 출력 형식의 활성화 여부는 유지합니다.</value></data>
+  <data name="Help.SaveOutputPreset" xml:space="preserve"><value>현재 출력 탭의 상세 옵션을 입력한 이름으로 저장합니다.</value></data>
   <data name="Enter a new preset name." xml:space="preserve"><value>기존 프리셋과 다른 새 이름을 입력하세요.</value></data>
   <data name="Output preset saved." xml:space="preserve"><value>출력 프리셋을 저장했습니다.</value></data>
   <data name="Output preset loaded." xml:space="preserve"><value>출력 프리셋을 적용했습니다.</value></data>
+  <data name="Delete" xml:space="preserve"><value>삭제</value></data>
+  <data name="Built-in preset" xml:space="preserve"><value>기본 제공 프리셋</value></data>
+  <data name="User preset" xml:space="preserve"><value>사용자 프리셋</value></data>
+  <data name="Help.DeleteOutputPreset" xml:space="preserve"><value>이 출력 탭에서 선택한 사용자 프리셋을 삭제합니다. 기본 제공 프리셋은 삭제할 수 없습니다.</value></data>
+  <data name="Output preset deleted." xml:space="preserve"><value>출력 프리셋을 삭제했습니다.</value></data>
+  <data name="Preset could not be deleted." xml:space="preserve"><value>프리셋을 삭제하지 못했습니다.</value></data>
+  <data name="2D original" xml:space="preserve"><value>2D 원본</value></data>
+  <data name="VR180 equirectangular" xml:space="preserve"><value>VR180 등거리 원통형</value></data>
+  <data name="VR180 fisheye" xml:space="preserve"><value>VR180 어안</value></data>
+  <data name="VR180 radial wide framing" xml:space="preserve"><value>VR180 넓은 구도 · 방사형</value></data>
+  <data name="Reapply" xml:space="preserve"><value>다시 적용</value></data>
+  <data name="SBS left original 1:1" xml:space="preserve"><value>SBS 왼쪽 원본 (1:1)</value></data>
+  <data name="VR180 equirectangular 1:1" xml:space="preserve"><value>VR180 등거리 원통형 (1:1)</value></data>
+  <data name="VR180 fisheye 1:1" xml:space="preserve"><value>VR180 어안 (1:1)</value></data>
+  <data name="VR180 radial wide framing 1:1" xml:space="preserve"><value>VR180 넓은 구도 · 방사형 (1:1)</value></data>
+  <data name="Square JPEG contact sheet (1:1)" xml:space="preserve"><value>정사각형 JPEG 컨택트 시트 (1:1)</value></data>
+  <data name="Square WebP slideshow (1:1)" xml:space="preserve"><value>정사각형 장면 전환 WebP (1:1)</value></data>
+  <data name="Square WebP clips (1:1)" xml:space="preserve"><value>정사각형 영상 구간 WebP (1:1)</value></data>
+  <data name="Square moving WebP grid (1:1)" xml:space="preserve"><value>정사각형 움직이는 WebP 그리드 (1:1)</value></data>
 </root>

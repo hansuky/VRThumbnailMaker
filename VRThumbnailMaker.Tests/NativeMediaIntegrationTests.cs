@@ -241,6 +241,14 @@ public sealed class NativeMediaIntegrationTests(ITestOutputHelper output)
         Assert.True(radial.Pixels[diagonal] < stretched.Pixels[diagonal]);
         Assert.Equal(stretched.Pixels[middle..(middle + 4)], radial.Pixels[middle..(middle + 4)]);
         Assert.InRange(Math.Abs(stretched.Pixels[topEdge] - radial.Pixels[topEdge]), 0, 1);
+        foreach (var useWideView in new[] { false, true })
+        {
+            var extended = vr with { HorizontalFov = 200, WideView = useWideView };
+            Assert.Equal(100 * Math.PI / 180, extended.WideHalfAngleRadians, 10);
+            var frame = renderer.Render(extended, 257, 129);
+            Assert.Equal(stretched.Pixels[middle..(middle + 4)], frame.Pixels[middle..(middle + 4)]);
+            Assert.Equal(new byte[] { 0, 0, 0, 255 }, frame.Pixels[edge..(edge + 4)]);
+        }
         var equirect = renderer.Render(vr, 48, 32);
         var fisheye = renderer.Render(vr with { Projection = VrProjection.EquidistantFisheye180, Yaw = 22, Pitch = 12, Roll = 10 }, 48, 32);
         Assert.False(equirect.Pixels.SequenceEqual(fisheye.Pixels));

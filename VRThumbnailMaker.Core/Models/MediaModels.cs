@@ -35,8 +35,23 @@ public sealed record VrTransform(StereoEye Eye, VrProjection Projection, double 
     double Roll, bool WideView = false, double OutputAspect = 16d / 9, double CenterMagnification = 100,
     double EdgeStretchCorrection = 0, EdgeStretchMode EdgeMode = EdgeStretchMode.Horizontal)
 {
-    public double WideHalfAngleRadians => WideView && Projection != VrProjection.None
-        ? Math.Min(HorizontalFov * 1.25, 178) * Math.PI / 360 : 0;
+    public const double MaximumHorizontalFov = 200;
+    private const double RectilinearLimit = 150;
+
+    public double PerspectiveFov => Math.Min(HorizontalFov, RectilinearLimit);
+
+    public double WideHalfAngleRadians
+    {
+        get
+        {
+            if (Projection == VrProjection.None) return 0;
+            var fov = Math.Min(HorizontalFov, MaximumHorizontalFov);
+            if (!WideView) return fov > RectilinearLimit ? fov * Math.PI / 360 : 0;
+            var angle = fov <= RectilinearLimit ? Math.Min(fov * 1.25, 178)
+                : 178 + (MaximumHorizontalFov - 178) * (fov - RectilinearLimit) / (MaximumHorizontalFov - RectilinearLimit);
+            return angle * Math.PI / 360;
+        }
+    }
     public (int Width, int Height) PreviewSize => OutputAspect >= 16d / 9
         ? (960, (int)Math.Round(960 / OutputAspect))
         : ((int)Math.Round(540 * OutputAspect), 540);

@@ -44,7 +44,7 @@
   <data name="Help.Enabled" xml:space="preserve"><value>Include this format when generating outputs or adding jobs.</value></data>
   <data name="Help.Eye" xml:space="preserve"><value>Select the left eye, right eye, full frame, or automatic detection.</value></data>
   <data name="Help.Projection" xml:space="preserve"><value>Select the projection that matches the geometry of the source video.</value></data>
-  <data name="Help.Fov" xml:space="preserve"><value>Set the field of view in degrees. A larger value shows more of the scene.</value></data>
+  <data name="Help.Fov" xml:space="preserve"><value>Set horizontal field of view from 20° to 200°. Above 150°, the view uses cylindrical mapping. Areas outside the source coverage appear black.</value></data>
   <data name="Help.Yaw" xml:space="preserve"><value>Aim the view left or right in degrees.</value></data>
   <data name="Help.Pitch" xml:space="preserve"><value>Aim the view up or down in degrees.</value></data>
   <data name="Help.Roll" xml:space="preserve"><value>Rotate the view around its center in degrees.</value></data>
@@ -110,6 +110,7 @@
   <data name="Help.CenterMagnification" xml:space="preserve"><value>Enlarge the center while keeping the framing fixed. 100% preserves the original mapping. Higher values compress the surroundings.</value></data>
   <data name="Help.EdgeStretchCorrection" xml:space="preserve"><value>Choose Fisheye or Equirectangular projection. Horizontal corrects left and right. Radial corrects outward from the center in every direction. Both keep the framing fixed. 0% disables the correction.</value></data>
   <data name="Help.OpenStorageSettings" xml:space="preserve"><value>Open Storage settings to save beside the source video or choose another folder.</value></data>
-  <data name="Help.LoadOutputPreset" xml:space="preserve"><value>Apply the preset's output formats and options to the current workspace.</value></data>
-  <data name="Help.SaveOutputPreset" xml:space="preserve"><value>Save the enabled formats and all output options under the entered name.</value></data>
+  <data name="Help.LoadOutputPreset" xml:space="preserve"><value>Apply the preset to the selected output tab, keeping the enabled formats as they are.</value></data>
+  <data name="Help.SaveOutputPreset" xml:space="preserve"><value>Save the selected output tab's options under the entered name.</value></data>
+  <data name="Help.DeleteOutputPreset" xml:space="preserve"><value>Delete the selected user preset from this output tab. Built-in presets are protected.</value></data>
 </root>

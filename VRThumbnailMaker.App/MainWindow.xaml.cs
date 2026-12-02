@@ -52,6 +52,7 @@ public partial class MainWindow : Window
             await workspace.CloseQueueAsync(finish);
             await workspace.CloseMediaAsync();
             await workspace.SaveRecentFoldersAsync();
+            await workspace.SavePresetSelectionAsync();
         }
         catch (Exception error) { System.Diagnostics.Trace.TraceError(error.ToString()); }
         finally

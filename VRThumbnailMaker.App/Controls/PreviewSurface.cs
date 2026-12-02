@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using VRThumbnailMaker.App.ViewModels;
+using VRThumbnailMaker.Core.Models;
 
 namespace VRThumbnailMaker.App.Controls;
 
@@ -208,7 +209,7 @@ public sealed partial class PreviewSurface : FrameworkElement
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
         if (Correction is not { } correction) return;
-        correction.Fov = Math.Clamp(correction.Fov - Math.Sign(e.Delta) * 4, 20, 150);
+        correction.Fov = Math.Clamp(correction.Fov - Math.Sign(e.Delta) * 4, 20, VrTransform.MaximumHorizontalFov);
         e.Handled = true;
     }
 }

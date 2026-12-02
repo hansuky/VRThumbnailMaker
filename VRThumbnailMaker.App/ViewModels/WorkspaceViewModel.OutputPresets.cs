@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -11,20 +10,34 @@ namespace VRThumbnailMaker.App.ViewModels;
 public sealed record OutputPreset(string Name, OutputOption[] Outputs)
 {
     [JsonIgnore] public bool BuiltIn { get; init; }
+    [JsonIgnore] public string OriginLabel => BuiltIn ? "Built-in preset" : "User preset";
+
+    internal OutputOption? ForType(string type)
+    {
+        // Older presets contain every output, with enabled formats indicating the intended tabs.
+        var option = Outputs.FirstOrDefault(output => output.Type == type);
+        return Outputs.Length == 1 || option?.Enabled == true || Outputs.All(output => !output.Enabled) ? option : null;
+    }
 }
 
 public sealed partial class WorkspaceViewModel
 {
-    private static readonly string OutputPresetPath = Path.Combine(
+    private readonly string outputPresetPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "VRThumbnailMaker", "output-presets.json");
 
-    public ObservableCollection<OutputPreset> OutputPresets { get; } = [];
+    private readonly List<OutputPreset> outputPresets = [];
+    public IReadOnlyList<OutputPreset> OutputPresets => outputPresets.Where(preset => preset.ForType(CurrentOutput.Type) is not null).ToArray();
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ApplyOutputPresetCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteOutputPresetCommand))]
     private OutputPreset? selectedOutputPreset;
     [ObservableProperty] private string outputPresetName = "";
     [ObservableProperty] private string outputPresetStatus = "";
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveOutputPresetCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteOutputPresetCommand))]
+    private bool outputPresetBusy;
 
     private void LoadOutputPresets()
     {
@@ -62,17 +75,44 @@ public sealed partial class WorkspaceViewModel
             option.MotionSeconds = 2;
             option.Quality = 82;
         });
-        SelectedOutputPreset = OutputPresets[0];
-
+        AddDefault("Square JPEG contact sheet (1:1)", 0, option =>
+        {
+            SetSquareOutput(option, 1080);
+            option.Cols = 3;
+            option.Rows = 3;
+        });
+        AddDefault("Square WebP slideshow (1:1)", 1, option =>
+        {
+            SetSquareOutput(option, 720);
+            option.SceneCount = 8;
+            option.SceneMilliseconds = 700;
+        });
+        AddDefault("Square WebP clips (1:1)", 2, option =>
+        {
+            SetSquareOutput(option, 720);
+            option.ClipCount = 3;
+            option.ClipSeconds = 1;
+            option.Quality = 82;
+        });
+        AddDefault("Square moving WebP grid (1:1)", 3, option =>
+        {
+            SetSquareOutput(option, 720);
+            option.Cols = 2;
+            option.Rows = 2;
+            option.Fps = 10;
+            option.MotionSeconds = 2;
+            option.Quality = 82;
+        });
         try
         {
-            if (!File.Exists(OutputPresetPath)) return;
-            foreach (var preset in JsonSerializer.Deserialize<OutputPreset[]>(File.ReadAllText(OutputPresetPath)) ?? [])
+            if (!File.Exists(outputPresetPath)) return;
+            foreach (var preset in JsonSerializer.Deserialize<OutputPreset[]>(File.ReadAllText(outputPresetPath)) ?? [])
             {
                 if (preset is null || string.IsNullOrWhiteSpace(preset.Name) || !CanUsePreset(preset.Outputs) ||
-                    OutputPresets.Any(existing => existing.Name.Equals(preset.Name, StringComparison.OrdinalIgnoreCase)))
+                    outputPresets.Any(existing => existing.Name.Equals(preset.Name, StringComparison.OrdinalIgnoreCase) &&
+                        preset.Outputs.Any(option => preset.ForType(option.Type) is not null && existing.ForType(option.Type) is not null)))
                     continue;
-                OutputPresets.Add(preset);
+                outputPresets.Add(preset);
             }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
@@ -84,22 +124,54 @@ public sealed partial class WorkspaceViewModel
 
     private void AddDefault(string name, int selected, Action<OutputOption> configure)
     {
-        var outputs = UserSettings.CreateOutputs();
-        for (var index = 0; index < outputs.Length; index++) outputs[index].Enabled = index == selected;
-        configure(outputs[selected]);
-        OutputPresets.Add(new(name, outputs) { BuiltIn = true });
+        var option = UserSettings.CreateOutputs()[selected];
+        configure(option);
+        outputPresets.Add(new(name, [option]) { BuiltIn = true });
+    }
+
+    private static void SetSquareOutput(OutputOption option, int size)
+    {
+        option.Width = size;
+        option.Height = size;
+        option.Aspect = "1:1";
     }
 
     private bool CanUsePreset(OutputOption[]? outputs) =>
-        outputs is not null && outputs.Length == Settings.Outputs.Length &&
-        Settings.Outputs.All(current => outputs.Count(option => option?.Type == current.Type) == 1);
+        outputs is { Length: > 0 } &&
+        outputs.All(option => option is not null && Settings.Outputs.Any(current => current.Type == option.Type)) &&
+        outputs.Select(option => option.Type).Distinct().Count() == outputs.Length;
 
-    private static OutputOption[] CopyOutputs(OutputOption[] outputs) =>
-        JsonSerializer.Deserialize<OutputOption[]>(JsonSerializer.Serialize(outputs))!;
+    private static OutputOption CopyOutput(OutputOption output) =>
+        JsonSerializer.Deserialize<OutputOption>(JsonSerializer.Serialize(output))!;
 
-    [RelayCommand]
+    partial void OnSelectedOutputPresetChanged(OutputPreset? value)
+    {
+        if (value?.ForType(CurrentOutput.Type) is null) return;
+        presetSelection.Outputs[CurrentOutput.Type] = value.Name;
+        presetSelectionChanged = true;
+        if (!restoringPresetSelection) ApplyOutputPreset();
+    }
+
+    private void RefreshOutputPresets(bool resetEditor = true)
+    {
+        var name = presetSelection.Outputs.GetValueOrDefault(CurrentOutput.Type);
+        var options = OutputPresets;
+        UpdateOutputPresetList(options.FirstOrDefault(preset => preset.Name == name) ?? options.FirstOrDefault());
+        if (!resetEditor) return;
+        OutputPresetName = "";
+        OutputPresetStatus = "";
+    }
+
+    private void UpdateOutputPresetList(OutputPreset? selection) => SelectPresetWithoutApplying(() =>
+    {
+        OnPropertyChanged(nameof(OutputPresets));
+        SelectedOutputPreset = selection;
+    });
+
+    [RelayCommand(CanExecute = nameof(CanSaveOutputPreset))]
     private async Task SaveOutputPresetAsync()
     {
+        if (OutputPresetBusy) return;
         var name = OutputPresetName.Trim();
         if (name.Length is 0 or > 80 || OutputPresets.Any(preset => preset.Name.Equals(name, StringComparison.OrdinalIgnoreCase) ||
             preset.BuiltIn && UiLanguage.Text(preset.Name).Equals(name, StringComparison.OrdinalIgnoreCase)))
@@ -108,43 +180,78 @@ public sealed partial class WorkspaceViewModel
             return;
         }
 
-        var preset = new OutputPreset(name, CopyOutputs(Settings.Outputs));
-        var updated = OutputPresets.Where(item => !item.BuiltIn).Append(preset).ToArray();
+        var type = CurrentOutput.Type;
+        var preset = new OutputPreset(name, [CopyOutput(CurrentOutput)]);
+        var updated = outputPresets.Where(item => !item.BuiltIn).Append(preset).ToArray();
+        OutputPresetBusy = true;
         try
         {
-            await WritePresetsAsync(OutputPresetPath, updated);
-            OutputPresets.Add(preset);
-            SelectedOutputPreset = preset;
-            OutputPresetName = "";
-            OutputPresetStatus = "Output preset saved.";
+            await WritePresetsAsync(outputPresetPath, updated);
+            outputPresets.Add(preset);
+            if (CurrentOutput.Type == type)
+            {
+                UpdateOutputPresetList(preset);
+                OutputPresetName = "";
+                OutputPresetStatus = "Output preset saved.";
+            }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             OutputPresetStatus = "Preset could not be saved.";
             AddLog("Error", "Output Presets", error.Message);
         }
+        finally { OutputPresetBusy = false; }
     }
 
-    private bool CanApplyOutputPreset() => SelectedOutputPreset is not null;
+    private bool CanSaveOutputPreset() => !OutputPresetBusy;
+
+    private bool CanDeleteOutputPreset() => !OutputPresetBusy &&
+        SelectedOutputPreset is { BuiltIn: false } preset && preset.ForType(CurrentOutput.Type) is not null;
+
+    [RelayCommand(CanExecute = nameof(CanDeleteOutputPreset))]
+    private async Task DeleteOutputPresetAsync()
+    {
+        if (!CanDeleteOutputPreset() || SelectedOutputPreset is not { } preset) return;
+        var type = CurrentOutput.Type;
+        var remaining = preset.Outputs.Where(option => option.Type != type && preset.ForType(option.Type) is not null).ToArray();
+        var updated = outputPresets.Where(item => !item.BuiltIn && !ReferenceEquals(item, preset)).ToList();
+        if (remaining.Length > 0) updated.Add(preset with { Outputs = remaining });
+
+        OutputPresetBusy = true;
+        try
+        {
+            await WritePresetsAsync(outputPresetPath, updated.ToArray());
+            outputPresets.RemoveAll(item => !item.BuiltIn);
+            outputPresets.AddRange(updated);
+            var selected = SelectedOutputPreset;
+            var visible = OutputPresets;
+            UpdateOutputPresetList(visible.Contains(selected) ? selected : visible.FirstOrDefault());
+            if (CurrentOutput.Type == type) OutputPresetStatus = "Output preset deleted.";
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            OutputPresetStatus = "Preset could not be deleted.";
+            AddLog("Error", "Output Presets", error.Message);
+        }
+        finally { OutputPresetBusy = false; }
+    }
+
+    private bool CanApplyOutputPreset() => SelectedOutputPreset?.ForType(CurrentOutput.Type) is not null;
 
     [RelayCommand(CanExecute = nameof(CanApplyOutputPreset))]
     private void ApplyOutputPreset()
     {
-        if (SelectedOutputPreset is not { } preset || !CanUsePreset(preset.Outputs)) return;
-        var optionsByType = CopyOutputs(preset.Outputs).ToDictionary(option => option.Type);
-        foreach (var option in Settings.Outputs)
-            option.PropertyChanged -= OutputChanged;
-        Settings.Outputs = Settings.Outputs.Select(option => optionsByType[option.Type]).ToArray();
-        AttachOutputs();
+        var current = CurrentOutput;
+        if (SelectedOutputPreset?.ForType(current.Type) is not { } option) return;
+        var replacement = CopyOutput(option);
+        replacement.Enabled = current.Enabled;
+        current.PropertyChanged -= OutputChanged;
+        Settings.Outputs = Settings.Outputs.Select(item => ReferenceEquals(item, current) ? replacement : item).ToArray();
+        replacement.PropertyChanged += OutputChanged;
         OnPropertyChanged(nameof(Settings));
-        var firstEnabled = Array.FindIndex(Settings.Outputs, option => option.Enabled);
-        if (!CurrentOutput.Enabled && firstEnabled >= 0 && OutputTab != firstEnabled) OutputTab = firstEnabled;
-        else
-        {
-            OnPropertyChanged(nameof(CurrentOutput));
-            RefreshPlan();
-            RefreshThumbnailPreview();
-        }
+        OnPropertyChanged(nameof(CurrentOutput));
+        RefreshPlan();
+        RefreshThumbnailPreview();
         OutputPresetStatus = "Output preset loaded.";
     }
 }

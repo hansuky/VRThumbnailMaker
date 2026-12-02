@@ -1,18 +1,32 @@
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using VRThumbnailMaker.App.Localization;
 
 namespace VRThumbnailMaker.App.ViewModels;
 
-public sealed record VrPreset(string Name, VrOptions Options);
+public sealed record VrPreset(string Name, VrOptions Options)
+{
+    [JsonIgnore] public bool BuiltIn { get; init; }
+    [JsonIgnore] public string OriginLabel => BuiltIn ? "Built-in preset" : "User preset";
+}
 
 public sealed partial class WorkspaceViewModel
 {
     private static readonly string PresetPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "VRThumbnailMaker", "vr-presets.json");
+    private readonly string presetSelectionPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "VRThumbnailMaker", "preset-selection.json");
+    private PresetSelection presetSelection = new(null, false, new(StringComparer.Ordinal));
+    private bool presetSelectionChanged;
+    private bool restoringPresetSelection;
+
+    private sealed record PresetSelection(string? Vr, bool VrBuiltIn, Dictionary<string, string> Outputs);
 
     public ObservableCollection<VrPreset> VrPresets { get; } = [];
     [ObservableProperty] private VrPreset? selectedVrPreset;
@@ -21,11 +35,37 @@ public sealed partial class WorkspaceViewModel
 
     private void LoadVrPresets()
     {
+        VrPresets.Add(new("2D original", new VrOptions { Eye = "None", Projection = "None" }) { BuiltIn = true });
+        VrPresets.Add(new("VR180 equirectangular", new VrOptions { Eye = "Left", Projection = "Equirectangular 180°" }) { BuiltIn = true });
+        VrPresets.Add(new("VR180 fisheye", new VrOptions { Eye = "Left", Projection = "Fisheye 180°" }) { BuiltIn = true });
+        VrPresets.Add(new("VR180 radial wide framing", new VrOptions
+        {
+            Eye = "Left", Projection = "Equirectangular 180°", Fov = 120,
+            EdgeMode = "Radial", EdgeStretchCorrection = 45
+        }) { BuiltIn = true });
+        VrPresets.Add(new("SBS left original 1:1", new VrOptions
+        {
+            Eye = "Left", Projection = "None", PreviewAspect = "1:1"
+        }) { BuiltIn = true });
+        VrPresets.Add(new("VR180 equirectangular 1:1", new VrOptions
+        {
+            Eye = "Left", Projection = "Equirectangular 180°", PreviewAspect = "1:1"
+        }) { BuiltIn = true });
+        VrPresets.Add(new("VR180 fisheye 1:1", new VrOptions
+        {
+            Eye = "Left", Projection = "Fisheye 180°", PreviewAspect = "1:1"
+        }) { BuiltIn = true });
+        VrPresets.Add(new("VR180 radial wide framing 1:1", new VrOptions
+        {
+            Eye = "Left", Projection = "Equirectangular 180°", PreviewAspect = "1:1", Fov = 120,
+            EdgeMode = "Radial", EdgeStretchCorrection = 45
+        }) { BuiltIn = true });
         try
         {
             if (File.Exists(PresetPath))
                 foreach (var preset in JsonSerializer.Deserialize<VrPreset[]>(File.ReadAllText(PresetPath)) ?? [])
-                    VrPresets.Add(preset);
+                    if (preset is not null && !string.IsNullOrWhiteSpace(preset.Name) && preset.Options is not null)
+                        VrPresets.Add(preset);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -34,23 +74,63 @@ public sealed partial class WorkspaceViewModel
         }
     }
 
+    private void RestorePresetSelection()
+    {
+        try
+        {
+            if (File.Exists(presetSelectionPath) &&
+                JsonSerializer.Deserialize<PresetSelection>(File.ReadAllText(presetSelectionPath)) is { Outputs: not null } saved)
+                presetSelection = saved;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            AddLog("Error", "Presets", error.Message);
+        }
+
+        SelectPresetWithoutApplying(() =>
+            SelectedVrPreset = VrPresets.FirstOrDefault(preset => preset.Name == presetSelection.Vr &&
+                preset.BuiltIn == presetSelection.VrBuiltIn) ?? VrPresets.FirstOrDefault());
+        RefreshOutputPresets(resetEditor: false);
+        presetSelectionChanged = false;
+    }
+
+    private void SelectPresetWithoutApplying(Action select)
+    {
+        var wasRestoring = restoringPresetSelection;
+        restoringPresetSelection = true;
+        try { select(); }
+        finally { restoringPresetSelection = wasRestoring; }
+    }
+
+    internal async Task SavePresetSelectionAsync()
+    {
+        if (!presetSelectionChanged) return;
+        var snapshot = presetSelection with { Outputs = new(presetSelection.Outputs) };
+        try { await WritePresetsAsync(presetSelectionPath, snapshot); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            AddLog("Error", "Presets", error.Message);
+        }
+    }
+
     [RelayCommand]
     private async Task SaveVrPresetAsync()
     {
         var name = VrPresetName.Trim();
-        if (name.Length == 0 || VrPresets.Any(preset => preset.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+        if (name.Length == 0 || VrPresets.Any(preset => preset.Name.Equals(name, StringComparison.OrdinalIgnoreCase) ||
+            preset.BuiltIn && UiLanguage.Text(preset.Name).Equals(name, StringComparison.OrdinalIgnoreCase)))
         {
             PresetStatus = name.Length == 0 ? "Enter a preset name." : "That name is already in use.";
             return;
         }
 
         var preset = new VrPreset(name, Correction.Copy());
-        var updated = VrPresets.Append(preset).ToArray();
+        var updated = VrPresets.Where(item => !item.BuiltIn).Append(preset).ToArray();
         try
         {
             await WritePresetsAsync(PresetPath, updated);
             VrPresets.Add(preset);
-            SelectedVrPreset = preset;
+            SelectPresetWithoutApplying(() => SelectedVrPreset = preset);
             VrPresetName = "";
             PresetStatus = $"Saved · {name}";
         }
@@ -83,5 +163,12 @@ public sealed partial class WorkspaceViewModel
 
     private bool CanLoadVrPreset() => SelectedVrPreset is not null;
 
-    partial void OnSelectedVrPresetChanged(VrPreset? value) => ApplyVrPresetCommand.NotifyCanExecuteChanged();
+    partial void OnSelectedVrPresetChanged(VrPreset? value)
+    {
+        ApplyVrPresetCommand.NotifyCanExecuteChanged();
+        if (value is null) return;
+        presetSelection = presetSelection with { Vr = value.Name, VrBuiltIn = value.BuiltIn };
+        presetSelectionChanged = true;
+        if (!restoringPresetSelection) ApplyVrPreset();
+    }
 }

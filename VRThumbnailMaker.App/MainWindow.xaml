@@ -286,8 +286,8 @@
                                     <Button Content="{loc:Loc Key='Reset'}" Command="{Binding ResetVrCommand}" Margin="0,9,0,13" ToolTip="{loc:Loc Key='Help.Reset'}" ToolTipService.ShowOnDisabled="True"/>
                                     <TextBlock Text="{loc:Loc Key='VR Presets'}" Style="{StaticResource Heading}"/>
                                     <DockPanel Margin="0,0,0,6">
-                                        <Button DockPanel.Dock="Right" Content="{loc:Loc Key='Load'}" Command="{Binding ApplyVrPresetCommand}" Margin="6,0,0,0" ToolTip="{loc:Loc Key='Help.Load'}" ToolTipService.ShowOnDisabled="True"/>
-                                        <ComboBox ItemsSource="{Binding VrPresets}" SelectedItem="{Binding SelectedVrPreset}" DisplayMemberPath="Name"
+                                        <Button DockPanel.Dock="Right" Content="{loc:Loc Key='Reapply'}" Command="{Binding ApplyVrPresetCommand}" Margin="6,0,0,0" ToolTip="{loc:Loc Key='Help.Load'}" ToolTipService.ShowOnDisabled="True"/>
+                                        <ComboBox ItemsSource="{Binding VrPresets}" SelectedItem="{Binding SelectedVrPreset}" ItemTemplate="{StaticResource PresetItem}"
                                                   AutomationProperties.Name="{loc:Loc Key='Saved VR preset'}" ToolTip="{loc:Loc Key='Help.SelectedVrPreset'}" ToolTipService.ShowOnDisabled="True"/>
                                     </DockPanel>
                                     <DockPanel Margin="0,0,0,6">
@@ -304,11 +304,13 @@
                                 <DataTrigger Binding="{Binding Tab}" Value="1"><Setter Property="ContentTemplate"><Setter.Value><DataTemplate><StackPanel Margin="11"><TextBlock Text="{loc:Loc Key='Output Settings'}" Style="{StaticResource Heading}"/>
                                     <TextBlock Text="{loc:Loc Key='Output Presets'}" Style="{StaticResource Heading}"/>
                                     <DockPanel Margin="0,0,0,5">
-                                        <Button DockPanel.Dock="Right" Content="{loc:Loc Key='Load'}" Command="{Binding ApplyOutputPresetCommand}"
+                                        <Button DockPanel.Dock="Right" Content="{loc:Loc Key='Delete'}" Command="{Binding DeleteOutputPresetCommand}"
+                                                Margin="6,0,0,0" ToolTip="{loc:Loc Key='Help.DeleteOutputPreset'}" ToolTipService.ShowOnDisabled="True"/>
+                                        <Button DockPanel.Dock="Right" Content="{loc:Loc Key='Reapply'}" Command="{Binding ApplyOutputPresetCommand}"
                                                 Margin="6,0,0,0" ToolTip="{loc:Loc Key='Help.LoadOutputPreset'}"/>
-                                        <ComboBox ItemsSource="{Binding OutputPresets}" SelectedItem="{Binding SelectedOutputPreset}"
+                                        <ComboBox ItemsSource="{Binding OutputPresets}" SelectedItem="{Binding SelectedOutputPreset}" ItemTemplate="{StaticResource PresetItem}"
                                                   AutomationProperties.Name="{loc:Loc Key='Output Presets'}">
-                                            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{loc:Loc Path=Name}"/></DataTemplate></ComboBox.ItemTemplate>
+
                                         </ComboBox>
                                     </DockPanel>
                                     <DockPanel>

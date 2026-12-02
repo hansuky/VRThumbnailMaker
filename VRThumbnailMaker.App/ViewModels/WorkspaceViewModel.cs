@@ -65,8 +65,15 @@ public sealed partial class WorkspaceViewModel : ObservableObject
 
     public WorkspaceViewModel() : this(null) { }
 
-    internal WorkspaceViewModel(Infrastructure.Caching.QueueStore? storage)
+    internal WorkspaceViewModel(Infrastructure.Caching.QueueStore? storage) : this(storage, null) { }
+
+    internal WorkspaceViewModel(Infrastructure.Caching.QueueStore? storage, string? outputPresetFile)
     {
+        if (outputPresetFile is not null)
+        {
+            outputPresetPath = outputPresetFile;
+            presetSelectionPath = Path.Combine(Path.GetDirectoryName(outputPresetFile)!, "preset-selection.json");
+        }
         if (storage is not null) queueStore = storage;
         settings = UserSettings.Load(out var error);
         foreach (var folder in settings.RecentFolders.Take(12)) RecentFolders.Add(folder);
@@ -87,6 +94,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
         Connection = "No folder open";
         LoadVrPresets();
         LoadOutputPresets();
+        RestorePresetSelection();
         if (error is not null) AddLog("Error", "Settings", error);
     }
 
@@ -149,6 +157,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
     }
     partial void OnOutputTabChanged(int value)
     {
+        RefreshOutputPresets();
         OnPropertyChanged(nameof(CurrentOutput));
         RefreshPlan();
         RefreshThumbnailPreview();
