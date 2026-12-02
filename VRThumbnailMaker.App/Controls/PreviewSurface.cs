@@ -208,8 +208,8 @@ public sealed partial class PreviewSurface : FrameworkElement
 
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
-        if (Correction is not { } correction) return;
-        correction.Fov = Math.Clamp(correction.Fov - Math.Sign(e.Delta) * 4, 20, VrTransform.MaximumHorizontalFov);
+        if (Correction is not { AllowsManualFov: true } correction) return;
+        correction.Fov = Math.Clamp(correction.Fov - Math.Sign(e.Delta) * 4, 20, correction.MaximumOutputFov);
         e.Handled = true;
     }
 }

@@ -17,6 +17,85 @@ public sealed class NativeMediaCollection;
 [Collection("Native media serial")]
 public sealed class NativeMediaIntegrationTests(ITestOutputHelper output)
 {
+    [Fact]
+    public void ExpandedProjectionSelectsTopBottomEyeAndRendersTheBackHemisphere()
+    {
+        const int width = 128, height = 128;
+        var pixels = new byte[width * height * 4];
+        for (var y = 0; y < height; y++)
+        for (var x = 0; x < width; x++)
+        {
+            var offset = (y * width + x) * 4;
+            pixels[offset] = (byte)(y < height / 2 ? 32 : 192);
+            pixels[offset + 1] = (byte)(x < 16 || x >= width - 16 ? 235 : 45);
+            pixels[offset + 3] = 255;
+        }
+        using var renderer = new D3D11VrRenderer(null, useWarp: true);
+        renderer.Upload(new(width, height, TimeSpan.Zero, pixels));
+        foreach (var projection in new[] { OutputProjection.Rectilinear, OutputProjection.Cylindrical, OutputProjection.Panini, OutputProjection.Equirectangular })
+        {
+            var mapping = new ProjectionMapping(StereoLayout.TopBottom, InputProjection.Equirectangular, projection, 360, 180);
+            var view = new VrTransform(StereoEye.Right, VrProjection.None, 130, 175, 0, 0, Mapping: mapping);
+            var frame = renderer.Render(view, 100, 100);
+            var center = (50 * frame.Width + 50) * 4;
+            Assert.InRange(frame.Pixels[center], 191, 193);
+            Assert.InRange(frame.Pixels[center + 1], 234, 236);
+            var masked = renderer.Render(view with { Mapping = mapping with { MaskRight = .1 } }, 100, 100);
+            Assert.Equal(0, masked.Pixels[center]);
+        }
+    }
+
+    [Theory]
+    [InlineData(InputProjection.Cubemap, 1, 1)]
+    [InlineData(InputProjection.Eac, 1, 0)]
+    public void CubemapRendersTheVerifiedFrontFace(InputProjection input, int frontColumn, int frontRow)
+    {
+        const int width = 96, height = 64;
+        var pixels = new byte[width * height * 4];
+        for (var y = 0; y < height; y++)
+        for (var x = 0; x < width; x++)
+        {
+            var offset = (y * width + x) * 4;
+            pixels[offset] = (byte)(x / 32 == frontColumn && y / 32 == frontRow ? 210 : 30);
+            pixels[offset + 3] = 255;
+        }
+        var view = new VrTransform(StereoEye.None, VrProjection.None, 60, 0, 0, 0,
+            Mapping: new(StereoLayout.Mono, input, OutputProjection.Rectilinear));
+        using var renderer = new D3D11VrRenderer(null, useWarp: true);
+        renderer.Upload(new(width, height, TimeSpan.Zero, pixels));
+        var frame = renderer.Render(view, 64, 64);
+        Assert.Equal(210, frame.Pixels[(32 * 64 + 32) * 4]);
+        var ray = System.Numerics.Vector3.Normalize(new(.2f, .3f, 1));
+        var uv = ProjectionGeometry.InputUv(view, ray, new(width, height));
+        Assert.NotNull(uv);
+        var inverse = ProjectionGeometry.InputRay(view, uv.Value, new(width, height));
+        Assert.NotNull(inverse);
+        Assert.InRange(System.Numerics.Vector3.Distance(ray, inverse.Value), 0, .0001f);
+    }
+
+    [Theory]
+    [InlineData(InputProjection.Equidistant, 220, 100, true)]
+    [InlineData(InputProjection.Equisolid, 220, 100, true)]
+    [InlineData(InputProjection.Stereographic, 220, 100, true)]
+    [InlineData(InputProjection.Orthographic, 180, 100, false)]
+    public void FisheyeUsesItsAngularCoverageAndMask(InputProjection input, double sourceFov, double yaw, bool visible)
+    {
+        var pixels = Enumerable.Repeat((byte)200, 96 * 96 * 4).ToArray();
+        var source = new BgraFrame(96, 96, TimeSpan.Zero, pixels);
+        var mapping = new ProjectionMapping(StereoLayout.Mono, input, OutputProjection.Panini, sourceFov, sourceFov);
+        var transform = new VrTransform(StereoEye.None, VrProjection.None, 130, yaw, 0, 0, Mapping: mapping);
+        using var warp = new D3D11VrRenderer(null, useWarp: true);
+        warp.Upload(source);
+        var cpu = warp.Render(transform, 65, 65);
+        Assert.Equal(visible ? 200 : 0, cpu.Pixels[(32 * 65 + 32) * 4]);
+        if (DxgiAdapters.Enumerate().FirstOrDefault() is not { } adapter) return;
+        using var direct = new D3D11VrRenderer(adapter);
+        direct.Upload(source);
+        var gpu = direct.Render(transform, 65, 65);
+        var differingPixels = Enumerable.Range(0, 65 * 65).Count(i => Math.Abs(cpu.Pixels[i * 4] - gpu.Pixels[i * 4]) > 1);
+        Assert.InRange(differingPixels, 0, 4);
+    }
+
     [Theory(Skip = "Set VRTM_TEST_FIXTURES and VRTM_FFMPEG_DIR.", SkipUnless = nameof(HasFixtures))]
     [InlineData(AnimationFormat.Gif, "gif", "")]
     [InlineData(AnimationFormat.Mp4, "h264", "H.264")]

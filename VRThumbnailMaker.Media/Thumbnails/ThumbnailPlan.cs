@@ -3,7 +3,7 @@ using VRThumbnailMaker.Media.Decoding;
 namespace VRThumbnailMaker.Media.Thumbnails;
 
 public enum ThumbnailKind { Sheet, Slideshow, Clips, MotionGrid }
-public enum AnimationFormat { WebP, Gif, Mp4 }
+public enum AnimationFormat { WebP, Gif, Mp4, Png }
 
 public sealed record ThumbnailOptions(ThumbnailKind Kind, int Width, int Height, int Columns, int Rows, double CellAspect,
     int Gap, int Margin, string Background, bool Timestamps, bool VideoInfo, int Quality, bool Loop,
@@ -12,7 +12,7 @@ public sealed record ThumbnailOptions(ThumbnailKind Kind, int Width, int Height,
     string Encoder = "Automatic", string RateMode = "Quality", int VideoQuality = 23, int Bitrate = 2000,
     string Speed = "Balanced", int GifColors = 256, string GifDither = "Bayer")
 {
-    public string Extension => Kind == ThumbnailKind.Sheet ? "jpg" : Format.ToString().ToLowerInvariant();
+    public string Extension => Kind == ThumbnailKind.Sheet && Format != AnimationFormat.Png ? "jpg" : Format.ToString().ToLowerInvariant();
 }
 
 public readonly record struct ThumbnailCell(ThumbnailSample Sample, int X, int Y);

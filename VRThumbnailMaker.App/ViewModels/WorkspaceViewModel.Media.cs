@@ -19,6 +19,7 @@ public sealed partial class WorkspaceViewModel
     private CancellationTokenSource? frameRequest;
     private CancellationTokenSource? renderRequest;
     private D3D11VrRenderer? renderer;
+    private volatile bool previewUsesWarp;
     private GpuAdapter? renderAdapter;
     private BgraFrame? uploaded;
     private FrameReadResult? currentFrame;
@@ -203,7 +204,7 @@ public sealed partial class WorkspaceViewModel
                 : await Task.Run(() => DrawFrame(result.Frame, transform, adapter, token), token);
             if (token.IsCancellationRequested || closed || !ReferenceEquals(currentFrame, result)) return;
             ProjectedFrame = ToBitmap(projected);
-            RenderStatus = result.RetainedOnGpu ? "D3D11 HLSL · GPU surface → preview" : "D3D11 HLSL · BGRA upload";
+            RenderStatus = DescribePreviewRenderer(result.RetainedOnGpu);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception error)
@@ -226,11 +227,20 @@ public sealed partial class WorkspaceViewModel
     private static VrTransform CreateTransform(VrOptions correction, VideoMetadata? metadata)
     {
         var stereo = metadata?.Video.Tags.GetValueOrDefault("stereo_layout_code");
+        var layout = correction.StereoLayout switch
+        {
+            "Mono" => StereoLayout.Mono,
+            "Top-Bottom" => StereoLayout.TopBottom,
+            "SBS" => StereoLayout.SideBySide,
+            _ when stereo == "2" => StereoLayout.TopBottom,
+            _ when stereo == "1" || correction.Eye is "Left" or "Right" => StereoLayout.SideBySide,
+            _ => StereoLayout.Mono
+        };
         var eye = correction.Eye switch
         {
             "Left" => StereoEye.Left,
             "Right" => StereoEye.Right,
-            "Auto" when stereo == "1" => StereoEye.Left,
+            "Auto" when layout != StereoLayout.Mono => StereoEye.Left,
             _ => StereoEye.None
         };
         var projection = correction.Projection switch
@@ -239,14 +249,43 @@ public sealed partial class WorkspaceViewModel
             "Equirectangular 180°" => VrProjection.Equirectangular180,
             _ => VrProjection.None
         };
-        // The spherical enum alone does not establish the angular coverage of an equirectangular stream.
-        return new(eye, projection, Math.Clamp(correction.Fov, 20, VrTransform.MaximumHorizontalFov), correction.Yaw, correction.Pitch, correction.Roll,
+        var input = Enum.TryParse<InputProjection>(correction.InputMode, out var inputMode) ? inputMode : InputProjection.Legacy;
+        var output = Enum.TryParse<OutputProjection>(correction.OutputMode, out var outputMode) ? outputMode : OutputProjection.Legacy;
+        var rightLens = eye == StereoEye.Right && layout != StereoLayout.Mono && correction.UseRightLens;
+        var spherical = metadata?.Video.Tags.GetValueOrDefault("spherical_projection_code");
+        var autoEquirectangular = correction.InputMode == "Auto" && spherical is "0" or "3";
+        if (autoEquirectangular) input = InputProjection.Equirectangular;
+        if (correction.InputMode == "Auto" && !autoEquirectangular) projection = VrProjection.None;
+        var cube = input is InputProjection.Cubemap or InputProjection.Eac;
+        var sourceHorizontal = cube ? 360 : autoEquirectangular ? spherical == "0" ? 360 : 180 : correction.SourceHorizontal;
+        var sourceVertical = cube || autoEquirectangular ? 180 : correction.SourceVertical;
+        var useSourceFov = output == OutputProjection.Equirectangular && correction.UseSourceFov;
+        var limit = output switch
+        {
+            OutputProjection.Rectilinear => 179,
+            OutputProjection.Cylindrical or OutputProjection.Equirectangular => 360,
+            _ => VrTransform.MaximumHorizontalFov
+        };
+        return new(eye, projection, Math.Clamp(useSourceFov ? sourceHorizontal : correction.Fov, 20, limit), correction.Yaw, correction.Pitch, correction.Roll,
             correction.WideView, correction.PreviewAspect switch
             {
                 "4:3" => 4d / 3, "1:1" => 1, "9:16" => 9d / 16, "21:9" => 21d / 9, _ => 16d / 9
             }, correction.CenterMagnification, correction.EdgeStretchCorrection,
-            correction.EdgeMode == "Radial" ? EdgeStretchMode.Radial : EdgeStretchMode.Horizontal);
+            correction.EdgeMode == "Radial" ? EdgeStretchMode.Radial : EdgeStretchMode.Horizontal,
+            new(layout, input, output, sourceHorizontal, sourceVertical, useSourceFov ? sourceVertical : correction.OutputVertical, correction.PaniniDistance,
+                correction.VerticalCompression, Math.Clamp(rightLens ? correction.RightLensCenterX : correction.LensCenterX, 0, 1),
+                Math.Clamp(rightLens ? correction.RightLensCenterY : correction.LensCenterY, 0, 1),
+                Math.Clamp(rightLens ? correction.RightLensRadius : correction.LensRadius, .01, 1), Math.Clamp(correction.MaskLeft, 0, .49),
+                Math.Clamp(correction.MaskTop, 0, .49), Math.Clamp(correction.MaskRight, 0, .49),
+                Math.Clamp(correction.MaskBottom, 0, .49)));
     }
+
+    private static string CreateProjectionSignature(VrOptions correction) =>
+        System.Text.Json.JsonSerializer.Serialize(new
+        {
+            Version = 1, correction.InputMode, correction.StereoLayout, correction.Eye, correction.UseSourceFov,
+            Transform = CreateTransform(correction, null)
+        });
 
     private BgraFrame DrawFrame(BgraFrame frame, VrTransform transform, GpuAdapter? adapter, CancellationToken token)
     {
@@ -258,7 +297,16 @@ public sealed partial class WorkspaceViewModel
                 renderer?.Dispose();
                 renderer = null;
                 uploaded = null;
-                renderer = new D3D11VrRenderer(adapter);
+                try
+                {
+                    renderer = new D3D11VrRenderer(adapter);
+                    previewUsesWarp = false;
+                }
+                catch (SharpGen.Runtime.SharpGenException)
+                {
+                    renderer = new D3D11VrRenderer(null, useWarp: true);
+                    previewUsesWarp = true;
+                }
                 renderAdapter = adapter;
             }
             if (!ReferenceEquals(uploaded, frame))
@@ -278,6 +326,9 @@ public sealed partial class WorkspaceViewModel
         }
         finally { renderGate.Release(); }
     }
+
+    private string DescribePreviewRenderer(bool retainedOnGpu) => retainedOnGpu ? "D3D11 HLSL · GPU surface → preview"
+        : previewUsesWarp ? "D3D11 WARP · CPU" : "D3D11 HLSL · BGRA upload";
 
     private static BitmapSource ToBitmap(BgraFrame frame)
     {

@@ -144,7 +144,7 @@ public sealed unsafe class D3D11VrRenderer : IDisposable
     public BgraFrame Render(VrTransform transform, int width, int height)
     {
         if (width is < 1 or > 8192 || height is < 1 or > 8192) throw new ArgumentOutOfRangeException(nameof(width));
-        if (!double.IsFinite(transform.HorizontalFov) || transform.HorizontalFov is <= 0 or > VrTransform.MaximumHorizontalFov ||
+        if (!double.IsFinite(transform.HorizontalFov) || transform.HorizontalFov is <= 0 or > 360 ||
             !double.IsFinite(transform.Yaw) || !double.IsFinite(transform.Pitch) || !double.IsFinite(transform.Roll) ||
             !Enum.IsDefined(transform.Eye) || !Enum.IsDefined(transform.Projection))
             throw new ArgumentException("Invalid projection parameters.", nameof(transform));
@@ -153,11 +153,20 @@ public sealed unsafe class D3D11VrRenderer : IDisposable
             ObjectDisposedException.ThrowIf(disposed, this);
             var source = cudaActive ? cudaPlanes?.LumaView : inputView;
             if (source is null) throw new InvalidOperationException("Upload a source frame first.");
-            if (transform.Eye != StereoEye.None && (cudaActive ? cudaPlanes!.Width : (int)input!.Description.Width) < 2)
-                throw new ArgumentException("SBS requires at least two source pixels.", nameof(transform));
+            var layout = transform.Mapping?.Layout ?? StereoLayout.SideBySide;
+            if (transform.Eye != StereoEye.None && layout != StereoLayout.Mono)
+            {
+                var splitSize = layout == StereoLayout.TopBottom
+                    ? cudaActive ? cudaPlanes!.Height : (int)input!.Description.Height
+                    : cudaActive ? cudaPlanes!.Width : (int)input!.Description.Width;
+                if (splitSize < 2) throw new ArgumentException("Stereo splitting requires at least two source pixels along the split axis.", nameof(transform));
+            }
             try
             {
                 ResizeTarget(width, height);
+                var mapping = transform.Mapping;
+                var (sourceHorizontal, sourceVertical) = ProjectionGeometry.SourceHalfAngles(mapping);
+                var (outputHorizontal, outputVertical) = ProjectionGeometry.OutputHalfAngles(transform, (double)width / height);
                 var values = new ShaderConstants
                 {
                     TanHalfFov = MathF.Tan(Radians(transform.PerspectiveFov) / 2),
@@ -173,7 +182,18 @@ public sealed unsafe class D3D11VrRenderer : IDisposable
                     CoefficientR = yuv.Kr, CoefficientB = yuv.Kb,
                     CenterStrength = (float)(Math.Clamp(transform.CenterMagnification, 100, 180) / 100 - 1),
                     EdgeStrength = (float)(Math.Clamp(transform.EdgeStretchCorrection, 0, 100) / 100),
-                    RadialEdgeCorrection = transform.EdgeMode == EdgeStretchMode.Radial ? 1 : 0
+                    RadialEdgeCorrection = transform.EdgeMode == EdgeStretchMode.Radial ? 1 : 0,
+                    StereoLayout = (float)(mapping?.Layout ?? Core.Models.StereoLayout.SideBySide),
+                    InputProjection = (float)(mapping?.Input ?? Core.Models.InputProjection.Legacy),
+                    OutputProjection = (float)(mapping?.Output ?? Core.Models.OutputProjection.Legacy),
+                    SourceHalfHorizontal = (float)sourceHorizontal, SourceHalfVertical = (float)sourceVertical,
+                    OutputHalfHorizontal = (float)outputHorizontal, OutputHalfVertical = (float)outputVertical,
+                    PaniniDistance = (float)Math.Clamp(mapping?.PaniniDistance ?? 1, .5, 2),
+                    VerticalCompression = (float)Math.Clamp(mapping?.VerticalCompression ?? 0, 0, 1),
+                    LensCenterX = (float)(mapping?.LensCenterX ?? .5), LensCenterY = (float)(mapping?.LensCenterY ?? .5),
+                    LensRadius = (float)(mapping?.LensRadius ?? .5),
+                    MaskLeft = (float)(mapping?.MaskLeft ?? 0), MaskTop = (float)(mapping?.MaskTop ?? 0),
+                    MaskRight = (float)(mapping?.MaskRight ?? 0), MaskBottom = (float)(mapping?.MaskBottom ?? 0)
                 };
                 var immediate = context!;
                 immediate.UpdateSubresource(constants!, 0, null, (nint)(&values), 0, 0);
@@ -237,12 +257,16 @@ public sealed unsafe class D3D11VrRenderer : IDisposable
 
     private readonly record struct YuvSettings(float YOffset, float COffset, float YScale, float CScale, float Kr, float Kb);
 
-    [StructLayout(LayoutKind.Sequential, Size = 80)]
+    [StructLayout(LayoutKind.Sequential, Size = 144)]
     private struct ShaderConstants
     {
         public float TanHalfFov, InverseAspect, Yaw, Pitch, Roll, Eye, Projection, WideHalfAngle;
         public float YuvInput, YOffset, COffset, YScale, CScale, CoefficientR, CoefficientB, CenterStrength;
         public float EdgeStrength, RadialEdgeCorrection;
+        public float StereoLayout, InputProjection, OutputProjection, SourceHalfHorizontal, SourceHalfVertical,
+            OutputHalfHorizontal, OutputHalfVertical, PaniniDistance, VerticalCompression, LensCenterX, LensCenterY, LensRadius;
+        private float padding1, padding2;
+        public float MaskLeft, MaskTop, MaskRight, MaskBottom;
     }
 
     public void Dispose()

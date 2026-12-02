@@ -430,4 +430,52 @@
   <data name="Existing outputs skipped." xml:space="preserve"><value>기존 출력물을 건너뛰었습니다.</value></data>
   <data name="Preview before encoding. Open the generated file to check compression or palette." xml:space="preserve"><value>인코딩 전 미리보기입니다. 압축이나 팔레트 적용 결과는 생성된 파일에서 확인하세요.</value></data>
   <data name="Update preset" xml:space="preserve"><value>선택 프리셋 갱신</value></data>
+  <data name="Stereo layout" xml:space="preserve"><value>스테레오 배치</value></data>
+  <data name="Input projection preset" xml:space="preserve"><value>입력 투영 프리셋</value></data>
+  <data name="Output projection preset" xml:space="preserve"><value>출력 투영 프리셋</value></data>
+  <data name="Input projection" xml:space="preserve"><value>입력 투영</value></data>
+  <data name="Output projection" xml:space="preserve"><value>출력 투영</value></data>
+  <data name="Source horizontal FOV" xml:space="preserve"><value>원본 가로 화각</value></data>
+  <data name="Source vertical FOV" xml:space="preserve"><value>원본 세로 화각</value></data>
+  <data name="Lens center X (0–1)" xml:space="preserve"><value>렌즈 중심 X (0–1)</value></data>
+  <data name="Lens center Y (0–1)" xml:space="preserve"><value>렌즈 중심 Y (0–1)</value></data>
+  <data name="Lens radius (0–1)" xml:space="preserve"><value>렌즈 반경 (0–1)</value></data>
+  <data name="Vertical FOV (0 = Auto)" xml:space="preserve"><value>세로 화각 (0 = 자동)</value></data>
+  <data name="Panini distance" xml:space="preserve"><value>파니니 거리</value></data>
+  <data name="Vertical compression (0–1)" xml:space="preserve"><value>세로 압축 (0–1)</value></data>
+  <data name="Save contact sheet as PNG" xml:space="preserve"><value>컨택트 시트를 PNG로 저장</value></data>
+  <data name="Top-Bottom" xml:space="preserve"><value>상하</value></data>
+  <data name="Mono" xml:space="preserve"><value>단안</value></data>
+  <data name="Legacy" xml:space="preserve"><value>기존 방식</value></data>
+  <data name="Rectilinear" xml:space="preserve"><value>원근</value></data>
+  <data name="Equirectangular" xml:space="preserve"><value>등거리 원통형</value></data>
+  <data name="Cylindrical" xml:space="preserve"><value>원통형</value></data>
+  <data name="Equidistant" xml:space="preserve"><value>등거리 어안</value></data>
+  <data name="Equisolid" xml:space="preserve"><value>등입체각 어안</value></data>
+  <data name="Stereographic" xml:space="preserve"><value>평사</value></data>
+  <data name="Orthographic" xml:space="preserve"><value>정사영</value></data>
+  <data name="Panini" xml:space="preserve"><value>파니니</value></data>
+  <data name="Natural View" xml:space="preserve"><value>자연스러운 보기 90°</value></data>
+  <data name="Wide View 110°" xml:space="preserve"><value>광각 보기 110°</value></data>
+  <data name="Ultra Wide View" xml:space="preserve"><value>초광각 보기 130°</value></data>
+  <data name="Wide Panorama" xml:space="preserve"><value>광각 파노라마 150°</value></data>
+  <data name="Full Panorama" xml:space="preserve"><value>전체 파노라마 180°</value></data>
+  <data name="Full Spherical View" xml:space="preserve"><value>원본 화각 유지</value></data>
+  <data name="Original Single Eye" xml:space="preserve"><value>원본 한쪽 눈</value></data>
+  <data name="Source mask (0–0.49)" xml:space="preserve"><value>원본 가장자리 마스크 (0–0.49)</value></data>
+  <data name="Calibrate right lens separately" xml:space="preserve"><value>오른쪽 눈 렌즈 개별 보정</value></data>
+  <data name="Right center X" xml:space="preserve"><value>오른쪽 중심 X</value></data>
+  <data name="Right center Y" xml:space="preserve"><value>오른쪽 중심 Y</value></data>
+  <data name="Right radius" xml:space="preserve"><value>오른쪽 반경</value></data>
+  <data name="Cubemap" xml:space="preserve"><value>큐브맵 3×2</value></data>
+  <data name="Eac" xml:space="preserve"><value>EAC 3×2</value></data>
+  <data name="Output settings changed" xml:space="preserve"><value>기존 출력과 현재 설정이 다릅니다</value></data>
+  <data name="Output settings unknown" xml:space="preserve"><value>기존 출력의 설정을 확인할 수 없습니다</value></data>
+  <data name="SBS Equirectangular 180°" xml:space="preserve"><value>SBS 등거리 원통형 180°</value></data>
+  <data name="SBS Equirectangular 360°" xml:space="preserve"><value>SBS 등거리 원통형 360°</value></data>
+  <data name="SBS Fisheye 180°" xml:space="preserve"><value>SBS 어안 180°</value></data>
+  <data name="SBS Fisheye 190°" xml:space="preserve"><value>SBS 어안 190°</value></data>
+  <data name="SBS Fisheye 200°" xml:space="preserve"><value>SBS 어안 200°</value></data>
+  <data name="SBS Fisheye 220°" xml:space="preserve"><value>SBS 어안 220°</value></data>
+  <data name="Use source FOV" xml:space="preserve"><value>원본 화각 사용</value></data>
 </root>

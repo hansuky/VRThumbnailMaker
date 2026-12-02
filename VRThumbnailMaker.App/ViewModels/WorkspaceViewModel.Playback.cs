@@ -65,7 +65,7 @@ public sealed partial class WorkspaceViewModel
                         SourceFrame = sourceImage;
                         ProjectedFrame = correctedImage;
                         SetPlayhead(frame.Frame.Timestamp.TotalSeconds);
-                        RenderStatus = frame.RetainedOnGpu ? "D3D11 HLSL · GPU surface → preview" : "D3D11 HLSL · BGRA upload";
+                        RenderStatus = DescribePreviewRenderer(frame.RetainedOnGpu);
                         displayed++;
                         if (clock.Elapsed.TotalSeconds >= 1)
                         {

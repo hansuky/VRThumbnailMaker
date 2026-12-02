@@ -423,6 +423,8 @@ public sealed partial class WorkspaceViewModel
                     {
                         if (!activeJobs.ContainsKey(job)) return;
                         var fallback = value.Message.Contains("unavailable. Trying", StringComparison.Ordinal);
+                        if (value.IsOutputNotice)
+                            RecordQueueLog("Info", subject, value.Message);
                         if (!fallback && value.CompletedPath is null && refresh.ElapsedMilliseconds < 100) return;
                         refresh.Restart();
                         job.Stage = value.Message;
@@ -458,7 +460,8 @@ public sealed partial class WorkspaceViewModel
                                 $"{output.Settings.Type} · {outcome.State} · {outcome.ResultPath ?? output.Error ?? outcome.Path}");
                             if (outcome.State != "Running") _ = SaveQueueAsync();
                         }), reserved.Contains, options => VRThumbnailMaker.Media.Encoding.AnimationEncoder.Available(
-                            options.Codec, options.EncoderDevice, settings.CpuFallback || options.Encoder != "Automatic")));
+                            options.Codec, options.EncoderDevice, settings.CpuFallback || options.Encoder != "Automatic"),
+                        CreateProjectionSignature(job.Correction)));
                     RecordQueueLog("Info", subject, $"{result.Backend} · {result.Samples} frames · {result.Reused} reused · {result.ReadBytes:N0} source bytes");
                     if (retry is not null) throw retry;
                     break;

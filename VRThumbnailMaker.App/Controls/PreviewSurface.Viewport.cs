@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using VRThumbnailMaker.Core.Models;
 using Vector = System.Windows.Vector;
 
@@ -29,40 +30,44 @@ public sealed partial class PreviewSurface
         return new((ActualWidth - width) / 2, (ActualHeight - height) / 2, width, height);
     }
 
-    private static Rect EyeRegion(Rect frame, StereoEye eye) => eye switch
+    private static Rect EyeRegion(Rect frame, VrTransform view)
+    {
+        if (view.Mapping?.Layout == StereoLayout.Mono) return frame;
+        if (view.Mapping?.Layout == StereoLayout.TopBottom)
+            return view.Eye switch
+            {
+                StereoEye.Left => new(frame.X, frame.Y, frame.Width, frame.Height / 2),
+                StereoEye.Right => new(frame.X, frame.Y + frame.Height / 2, frame.Width, frame.Height / 2),
+                _ => frame
+            };
+        return view.Eye switch
     {
         StereoEye.Left => new(frame.X, frame.Y, frame.Width / 2, frame.Height),
         StereoEye.Right => new(frame.X + frame.Width / 2, frame.Y, frame.Width / 2, frame.Height),
         _ => frame
-    };
+        };
+    }
+
+    private static bool HasViewport(VrTransform? view) => view is not null &&
+        view.Mapping?.Output != OutputProjection.Original &&
+        (view.Projection != VrProjection.None || view.Mapping?.Input is not (null or InputProjection.Legacy));
 
     private void DrawViewport(DrawingContext drawing, Rect frame)
     {
         viewportResizeHandle = null;
-        if (Viewport is not { Projection: not VrProjection.None } view) return;
-        var eye = EyeRegion(frame, view.Eye);
+        if (Viewport is not { } view || !HasViewport(view)) return;
+        var eye = EyeRegion(frame, view);
         var pen = new Pen(Brush("#55C7FF"), 2);
         var rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, Radians(view.Yaw)) *
             Quaternion.CreateFromAxisAngle(Vector3.UnitX, -Radians(view.Pitch)) *
             Quaternion.CreateFromAxisAngle(Vector3.UnitZ, Radians(view.Roll));
-        var horizontal = MathF.Tan(Radians(view.PerspectiveFov) / 2);
         var size = view.PreviewSize;
-        var vertical = horizontal * size.Height / size.Width;
-        var wide = (float)view.WideHalfAngleRadians;
+        var eyeSize = Frame is { } frameImage ? EyePixelSize(frameImage, view) : default;
         Point? Project(float x, float y)
         {
-            var direction = wide > 0
-                ? new Vector3(MathF.Sin(x * wide), y * vertical, MathF.Cos(x * wide))
-                : new Vector3(x * horizontal, y * vertical, 1);
-            var ray = Vector3.Transform(Vector3.Normalize(direction), rotation);
-            if (ray.Z < 0) return null;
-            if (view.Projection == VrProjection.Equirectangular180)
-                return new(eye.X + eye.Width * (.5 + Math.Atan2(ray.X, ray.Z) / Math.PI),
-                    eye.Y + eye.Height * (.5 - Math.Asin(Math.Clamp(ray.Y, -1, 1)) / Math.PI));
-            var planar = new Vector2(ray.X, -ray.Y);
-            var radius = Math.Acos(Math.Clamp(ray.Z, 0, 1)) / Math.PI;
-            var offset = planar.LengthSquared() > 1e-12f ? Vector2.Normalize(planar) * (float)radius : Vector2.Zero;
-            return new(eye.X + eye.Width * (.5 + offset.X), eye.Y + eye.Height * (.5 + offset.Y));
+            var ray = Vector3.Transform(ProjectionGeometry.OutputRay(view, x, y, (double)size.Width / size.Height), rotation);
+            return ProjectionGeometry.InputUv(view, ray, eyeSize) is { } uv
+                ? new(eye.X + eye.Width * uv.X, eye.Y + eye.Height * uv.Y) : null;
         }
 
         drawing.PushClip(new RectangleGeometry(eye));
@@ -74,7 +79,9 @@ public sealed partial class PreviewSurface
             {
                 var point = Vector2.Lerp(corners[side], corners[(side + 1) % corners.Length], step / 24f);
                 var next = Project(point.X, point.Y);
-                if (previous is { } from && next is { } to) drawing.DrawLine(pen, from, to);
+                if (previous is { } from && next is { } to &&
+                    Math.Abs(from.X - to.X) < eye.Width / 4 && Math.Abs(from.Y - to.Y) < eye.Height / 4)
+                    drawing.DrawLine(pen, from, to);
                 previous = next;
             }
         }
@@ -101,13 +108,13 @@ public sealed partial class PreviewSurface
 
     private bool BeginViewportResize(Point point)
     {
-        if (Frame is null || Viewport is not { Projection: not VrProjection.None } ||
-            Correction is not { } correction || viewportResizeHandle is not { } handle ||
+        if (Frame is null || !HasViewport(Viewport) ||
+            Correction is not { AllowsManualFov: true } correction || viewportResizeHandle is not { } handle ||
             (point - handle).Length > 10 || handleOffset.Length < 1) return false;
 
         resizingViewport = true;
         resizeStart = point;
-        resizeStartFov = correction.Fov;
+        resizeStartFov = Viewport!.HorizontalFov;
         resizeAxis = handleOffset / handleOffset.Length;
         degreesPerPixel = resizeStartFov / Math.Max(12, handleOffset.Length);
         return true;
@@ -116,32 +123,29 @@ public sealed partial class PreviewSurface
     private void ResizeViewport(Point point)
     {
         if (Correction is not { } correction) return;
-        correction.Fov = Math.Clamp(resizeStartFov + Vector.Multiply(point - resizeStart, resizeAxis) * degreesPerPixel, 20, VrTransform.MaximumHorizontalFov);
+        correction.Fov = Math.Clamp(resizeStartFov + Vector.Multiply(point - resizeStart, resizeAxis) * degreesPerPixel, 20, correction.MaximumOutputFov);
     }
 
     private bool MoveViewport(Point point, bool clamp)
     {
-        if (Frame is not { } image || Viewport is not { Projection: not VrProjection.None } view ||
+        if (Frame is not { } image || Viewport is not { } view || !HasViewport(view) ||
             Correction is not { } correction) return false;
-        var eye = EyeRegion(FrameRegion(image), view.Eye);
+        var eye = EyeRegion(FrameRegion(image), view);
         if (eye.Width <= 0 || eye.Height <= 0 || (!clamp && !eye.Contains(point))) return false;
-        var x = Math.Clamp((point.X - eye.X) / eye.Width, 0, 1) - .5;
-        var y = .5 - Math.Clamp((point.Y - eye.Y) / eye.Height, 0, 1);
-        if (view.Projection == VrProjection.EquidistantFisheye180)
-        {
-            var radius = Math.Sqrt(x * x + y * y);
-            if (!clamp && radius > .5) return false;
-            var angle = Math.Min(radius, .5) * Math.PI;
-            var scale = radius > 0 ? Math.Sin(angle) / radius : 0;
-            correction.Yaw = Math.Atan2(x * scale, Math.Cos(angle)) * 180 / Math.PI;
-            correction.Pitch = Math.Asin(Math.Clamp(y * scale, -1, 1)) * 180 / Math.PI;
-        }
-        else
-        {
-            correction.Yaw = x * 180;
-            correction.Pitch = y * 180;
-        }
+        var uv = new Vector2((float)Math.Clamp((point.X - eye.X) / eye.Width, 0, 1),
+            (float)Math.Clamp((point.Y - eye.Y) / eye.Height, 0, 1));
+        if (ProjectionGeometry.InputRay(view, uv, EyePixelSize(image, view)) is not { } ray) return false;
+        correction.Yaw = Math.Atan2(ray.X, ray.Z) * 180 / Math.PI;
+        correction.Pitch = Math.Asin(Math.Clamp(ray.Y, -1, 1)) * 180 / Math.PI;
         return true;
+    }
+
+    private static Vector2 EyePixelSize(ImageSource image, VrTransform view)
+    {
+        var size = image is BitmapSource bitmap ? new Rect(0, 0, bitmap.PixelWidth, bitmap.PixelHeight)
+            : new Rect(0, 0, image.Width, image.Height);
+        var region = EyeRegion(size, view);
+        return new((float)region.Width, (float)region.Height);
     }
 
     private static float Radians(double degrees) => (float)(degrees * Math.PI / 180);

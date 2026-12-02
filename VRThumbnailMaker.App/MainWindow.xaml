@@ -281,6 +281,7 @@
                                     <ComboBox ItemsSource="{Binding PreviewAspects}" SelectedItem="{Binding Correction.PreviewAspect}"
                                               AutomationProperties.Name="{loc:Loc Key='VR preview aspect ratio'}" Margin="0,0,0,6" ToolTip="{loc:Loc Key='Help.Correction.PreviewAspect'}" ToolTipService.ShowOnDisabled="True"/>
                                     <CheckBox Content="{loc:Loc Key='Wide View'}" IsChecked="{Binding Correction.WideView}"
+                                              IsEnabled="{Binding Correction.UsesLegacyOutput}"
                                               ToolTip="{loc:Loc Key='Choose a VR projection to widen the horizontal view while compressing the edges.'}"/>
                                     <TextBlock Text="{loc:Loc Key='Choose a VR projection. Click or drag on Source to aim, or drag the square handle to resize. Scroll to change FOV.'}" Style="{StaticResource Muted}" TextWrapping="Wrap"/>
                                     <Button Content="{loc:Loc Key='Reset'}" Command="{Binding ResetVrCommand}" Margin="0,9,0,13" ToolTip="{loc:Loc Key='Help.Reset'}" ToolTipService.ShowOnDisabled="True"/>

@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
+using VRThumbnailMaker.Core.Models;
 using VRThumbnailMaker.Media.Thumbnails;
 using VRThumbnailMaker.Media.Encoding;
 
@@ -94,6 +95,95 @@ public sealed partial class VrOptions : ObservableObject
     [ObservableProperty] private double yaw;
     [ObservableProperty] private double pitch;
     [ObservableProperty] private double roll;
+    [ObservableProperty] private string stereoLayout = "Auto";
+    [ObservableProperty] private string inputMode = "Legacy";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MaximumOutputFov))]
+    [NotifyPropertyChangedFor(nameof(UsesLegacyOutput))]
+    [NotifyPropertyChangedFor(nameof(AllowsOrientation))]
+    [NotifyPropertyChangedFor(nameof(AllowsManualFov))]
+    private string outputMode = "Legacy";
+    [ObservableProperty] private double sourceHorizontal = 180;
+    [ObservableProperty] private double sourceVertical = 180;
+    [ObservableProperty] private double outputVertical;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AllowsManualFov))]
+    private bool useSourceFov;
+    [ObservableProperty] private double paniniDistance = 1;
+    [ObservableProperty] private double verticalCompression;
+    [ObservableProperty] private double lensCenterX = .5;
+    [ObservableProperty] private double lensCenterY = .5;
+    [ObservableProperty] private double lensRadius = .5;
+    [ObservableProperty] private bool useRightLens;
+    [ObservableProperty] private double rightLensCenterX = .5;
+    [ObservableProperty] private double rightLensCenterY = .5;
+    [ObservableProperty] private double rightLensRadius = .5;
+    [ObservableProperty] private double maskLeft;
+    [ObservableProperty] private double maskTop;
+    [ObservableProperty] private double maskRight;
+    [ObservableProperty] private double maskBottom;
+    public static string[] StereoLayouts { get; } = ["Auto", "Mono", "SBS", "Top-Bottom"];
+    public static string[] InputModes { get; } = ["Legacy", "Auto", "Rectilinear", "Equirectangular", "Cylindrical",
+        "Equidistant", "Equisolid", "Stereographic", "Orthographic", "Cubemap", "Eac"];
+    public static string[] OutputModes { get; } = ["Legacy", "Rectilinear", "Cylindrical", "Panini", "Equirectangular", "Original"];
+    public static string[] InputProjectionPresets { get; } = ["SBS Equirectangular 180°", "SBS Equirectangular 360°",
+        "SBS Fisheye 180°", "SBS Fisheye 190°", "SBS Fisheye 200°", "SBS Fisheye 220°"];
+    public static string[] OutputProjectionPresets { get; } = ["Natural View", "Wide View 110°", "Ultra Wide View",
+        "Wide Panorama", "Full Panorama", "Full Spherical View", "Original Single Eye"];
+    [ObservableProperty] [property: System.Text.Json.Serialization.JsonIgnore]
+    private string? inputProjectionPreset;
+    [ObservableProperty] [property: System.Text.Json.Serialization.JsonIgnore]
+    private string? outputProjectionPreset;
+
+    partial void OnInputProjectionPresetChanged(string? value)
+    {
+        if (value is null) return;
+        StereoLayout = "SBS";
+        if (Eye == "None") Eye = "Left";
+        InputMode = value.Contains("Fisheye", StringComparison.Ordinal) ? "Equidistant" : "Equirectangular";
+        SourceHorizontal = value switch
+        {
+            "SBS Equirectangular 360°" => 360,
+            "SBS Fisheye 190°" => 190,
+            "SBS Fisheye 200°" => 200,
+            "SBS Fisheye 220°" => 220,
+            _ => 180
+        };
+        SourceVertical = InputMode == "Equidistant" ? SourceHorizontal : 180;
+        InputProjectionPreset = null;
+    }
+
+    partial void OnOutputProjectionPresetChanged(string? value)
+    {
+        if (value is null) return;
+        var (mode, horizontal) = value switch
+        {
+            "Natural View" => ("Rectilinear", 90d),
+            "Wide View 110°" => ("Rectilinear", 110d),
+            "Ultra Wide View" => ("Panini", 130d),
+            "Wide Panorama" => ("Panini", 150d),
+            "Full Panorama" => ("Cylindrical", 180d),
+            "Full Spherical View" => ("Equirectangular", SourceHorizontal),
+            _ => ("Original", Fov)
+        };
+        OutputMode = mode;
+        if (mode == "Original" && Eye == "None") Eye = "Auto";
+        Fov = horizontal;
+        OutputVertical = value == "Full Spherical View" ? Math.Min(SourceVertical, 180) : 0;
+        UseSourceFov = value == "Full Spherical View";
+        PaniniDistance = 1;
+        VerticalCompression = 0;
+        OutputProjectionPreset = null;
+    }
+    public double MaximumOutputFov => OutputMode switch
+    {
+        "Rectilinear" => 179,
+        "Cylindrical" or "Equirectangular" => 360,
+        _ => VrTransform.MaximumHorizontalFov
+    };
+    public bool UsesLegacyOutput => OutputMode == "Legacy";
+    public bool AllowsOrientation => OutputMode != "Original";
+    public bool AllowsManualFov => AllowsOrientation && !(OutputMode == "Equirectangular" && UseSourceFov);
 
     public static string[] Eyes { get; } = ["Auto", "Left", "Right", "None"];
     public static string[] Projections { get; } = ["Auto", "Fisheye 180°", "Equirectangular 180°", "None"];
@@ -122,6 +212,26 @@ public sealed partial class VrOptions : ObservableObject
         Yaw = source.Yaw;
         Pitch = source.Pitch;
         Roll = source.Roll;
+        StereoLayout = source.StereoLayout;
+        InputMode = source.InputMode;
+        OutputMode = source.OutputMode;
+        SourceHorizontal = source.SourceHorizontal;
+        SourceVertical = source.SourceVertical;
+        OutputVertical = source.OutputVertical;
+        UseSourceFov = source.UseSourceFov;
+        PaniniDistance = source.PaniniDistance;
+        VerticalCompression = source.VerticalCompression;
+        LensCenterX = source.LensCenterX;
+        LensCenterY = source.LensCenterY;
+        LensRadius = source.LensRadius;
+        UseRightLens = source.UseRightLens;
+        RightLensCenterX = source.RightLensCenterX;
+        RightLensCenterY = source.RightLensCenterY;
+        RightLensRadius = source.RightLensRadius;
+        MaskLeft = source.MaskLeft;
+        MaskTop = source.MaskTop;
+        MaskRight = source.MaskRight;
+        MaskBottom = source.MaskBottom;
     }
 }
 
@@ -129,16 +239,18 @@ public sealed partial class OutputOption : ObservableObject
 {
     public string Title { get; init; } = "";
     public string Type { get; init; } = "";
-    public string Extension => Type == "sheet" ? "jpg" : Format.ToString().ToLowerInvariant();
+    public string Extension => Type == "sheet" ? SavePng ? "png" : "jpg" : Format.ToString().ToLowerInvariant();
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(Extension), nameof(ShowImageQuality))]
+    private bool savePng;
     public bool IsMp4 => IsAnimated && Format == AnimationFormat.Mp4;
     public bool IsGif => IsAnimated && Format == AnimationFormat.Gif;
-    public bool ShowImageQuality => !IsMp4 && !IsGif;
+    public bool ShowImageQuality => !IsMp4 && !IsGif && !(Type == "sheet" && SavePng);
     public bool ShowFps => HasFps || IsMp4;
     public bool ShowLoop => IsAnimated && !IsMp4;
     public bool ShowAdvancedVideoOptions => IsMp4 && Encoder != "libopenh264";
     public bool IsBitrate => Encoder == "libopenh264" || RateMode == "Bitrate";
     public bool IsQuality => !IsBitrate;
-    public static AnimationFormat[] AnimationFormats { get; } = Enum.GetValues<AnimationFormat>();
+    public static AnimationFormat[] AnimationFormats { get; } = [AnimationFormat.WebP, AnimationFormat.Gif, AnimationFormat.Mp4];
     public static string[] VideoCodecs { get; } = ["H.264", "HEVC", "AV1"];
     public static string[] EncoderDevices { get; } = ["Automatic", "GPU", "CPU"];
     public static string[] RateModes { get; } = ["Quality", "Bitrate"];
@@ -230,6 +342,9 @@ public sealed partial class NamingRule : ObservableObject
                 ? value : throw new ArgumentException($"Unavailable variable: {match.Value}"));
         if (output.IsAnimated && !Pattern.Contains("{ext}", StringComparison.Ordinal) &&
             Path.GetExtension(result).ToLowerInvariant() is ".webp" or ".gif" or ".mp4")
+            result = Path.ChangeExtension(result, output.Extension);
+        if (!output.IsAnimated && !Pattern.Contains("{ext}", StringComparison.Ordinal) &&
+            Path.GetExtension(result).ToLowerInvariant() is ".jpg" or ".png")
             result = Path.ChangeExtension(result, output.Extension);
         if (result.Length is < 1 or > 255 || result.EndsWith('.') || result.EndsWith(' ') ||
             result.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || result.Contains('{') || result.Contains('}') ||

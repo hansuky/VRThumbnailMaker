@@ -65,7 +65,9 @@ public sealed partial class WorkspaceViewModel
             option.Background, option.Timestamps, option.VideoInfo, option.Quality, option.Loop,
             kind == ThumbnailKind.Slideshow ? option.SceneCount : option.ClipCount,
             option.SceneMilliseconds, option.Fps, kind == ThumbnailKind.MotionGrid ? option.MotionSeconds : option.ClipSeconds,
-            option.ExcludeStart, option.ExcludeEnd, option.Format, option.Codec, option.EncoderDevice, option.Encoder ?? "Automatic",
+            option.ExcludeStart, option.ExcludeEnd, kind == ThumbnailKind.Sheet
+                ? option.SavePng ? AnimationFormat.Png : AnimationFormat.WebP : option.Format,
+            option.Codec, option.EncoderDevice, option.Encoder ?? "Automatic",
             option.IsBitrate ? "Bitrate" : "Quality", option.VideoQuality, option.Bitrate, option.Speed, option.GifColors, option.GifDither);
     }
 
@@ -100,7 +102,8 @@ public sealed partial class WorkspaceViewModel
                 SelectedGeneratedFile ??= path;
             }
             if (token.IsCancellationRequested) return;
-            if (!preview && value.Message.Contains("unavailable. Trying", StringComparison.Ordinal))
+            if (!preview && (value.Message.Contains("unavailable. Trying", StringComparison.Ordinal) ||
+                value.IsOutputNotice))
                 AddLog("Info", Path.GetFileName(source), value.Message);
             OutputStatusText = value.Message;
             OutputProgress = value.Percent;
@@ -114,7 +117,8 @@ public sealed partial class WorkspaceViewModel
                     $"Replace the existing output?\n{path}", "Output collision", MessageBoxButton.YesNo,
                     MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes), progress, token,
                 encoders: options => VRThumbnailMaker.Media.Encoding.AnimationEncoder.Available(options.Codec, options.EncoderDevice,
-                    fallback || options.Encoder != "Automatic")));
+                    fallback || options.Encoder != "Automatic"),
+                projectionSignature: preview ? null : CreateProjectionSignature(correction)));
         }
         finally { thumbnailGate.Release(); }
     }

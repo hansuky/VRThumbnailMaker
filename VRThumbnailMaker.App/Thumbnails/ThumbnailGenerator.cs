@@ -1,7 +1,11 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using System.Windows.Media.Imaging;
+using VRThumbnailMaker.App.Localization;
 using VRThumbnailMaker.Core.Models;
 using VRThumbnailMaker.Media.Decoding;
 using VRThumbnailMaker.Media.Encoding;
@@ -11,7 +15,7 @@ namespace VRThumbnailMaker.App.Thumbnails;
 
 internal sealed record ThumbnailDestination(ThumbnailOptions Options, string? Path, string? Collision = null, string? TemporaryPath = null);
 internal sealed record ThumbnailOutcome(string Path, string State, string? ResultPath = null, Exception? Failure = null, ThumbnailFile? File = null);
-internal sealed record ThumbnailProgress(double Percent, string Message, string? CompletedPath = null);
+internal sealed record ThumbnailProgress(double Percent, string Message, string? CompletedPath = null, bool IsOutputNotice = false);
 internal sealed record ThumbnailPreview(ThumbnailPlan Plan, IReadOnlyList<BitmapSource> Images, IReadOnlyList<TimeSpan> Positions);
 internal sealed record ThumbnailFile(string Path, long Bytes, TimeSpan WriteTime, string Encoder, string? Fallback);
 internal sealed record ThumbnailRun(ThumbnailPreview? Preview, IReadOnlyList<ThumbnailFile> Files, DecodeBackend? Backend, int Samples,
@@ -29,8 +33,15 @@ internal sealed class ThumbnailGenerator
         IReadOnlyList<DecodeBackend> backends, GpuAdapter? adapter, TimeSpan timeout, bool preview, string collision,
         Func<string, bool> ask, IProgress<ThumbnailProgress> progress, CancellationToken token,
         Action<ThumbnailOutcome>? outputChanged = null, Func<string, bool>? reserved = null,
-        Func<ThumbnailOptions, IReadOnlyList<string>>? encoders = null)
+        Func<ThumbnailOptions, IReadOnlyList<string>>? encoders = null, string? projectionSignature = null)
     {
+        void ReportSkipped(string path, ThumbnailOptions options)
+        {
+            if (CheckOutputSignature(source, path, options, projectionSignature, save: false) is { } message)
+                progress.Report(new(0, $"{Path.GetFileName(path)} · {UiLanguage.Text(message)}", IsOutputNotice: true));
+            outputChanged?.Invoke(new(path, "Skipped"));
+        }
+
         if (outputs.Count == 0) throw new ArgumentException("Select at least one output.");
         ValidatePaths(source, outputs, preview);
         if (!preview)
@@ -48,7 +59,7 @@ internal sealed class ThumbnailGenerator
                             throw new IOException("The destination is a link, an unrelated video, or a damaged output.");
                         if (policy == "Skip")
                         {
-                            outputChanged?.Invoke(new(output.Path!, "Skipped"));
+                            ReportSkipped(output.Path!, output.Options);
                             continue;
                         }
                     }
@@ -161,8 +172,13 @@ internal sealed class ThumbnailGenerator
                         var policy = valid[index].Collision ?? collision;
                         written = Save(plan, metadata, spool, source, path, valid[index].TemporaryPath, policy, ask, token, reserved,
                             encoders, reason => progress.Report(new(65, reason)));
-                        outputChanged?.Invoke(written is not null ? new(path, "Completed", written.Path, File: written)
-                            : new(path, policy == "Ask" ? "Awaiting decision" : "Skipped"));
+                        if (written is not null)
+                        {
+                            CheckOutputSignature(source, written.Path, plan.Options, projectionSignature, save: true);
+                            outputChanged?.Invoke(new(path, "Completed", written.Path, File: written));
+                        }
+                        else if (policy == "Ask") outputChanged?.Invoke(new(path, "Awaiting decision"));
+                        else ReportSkipped(path, plan.Options);
                     }
                     catch (Exception error) when (outputChanged is not null && error is not OperationCanceledException)
                     {
@@ -249,14 +265,19 @@ internal sealed class ThumbnailGenerator
                 temporaryCreated = true;
                 if (plan.Options.Kind == ThumbnailKind.Sheet)
                 {
-                    encoder = "WIC JPEG";
-                    var jpeg = new JpegBitmapEncoder { QualityLevel = Math.Max(1, plan.Options.Quality) };
-                    jpeg.Frames.Add(BitmapFrame.Create(ThumbnailComposer.Compose(plan, plan.Frames[0], metadata, spool.Read)));
-                    jpeg.Save(file);
+                    var png = plan.Options.Format == AnimationFormat.Png;
+                    encoder = png ? "WIC PNG" : "WIC JPEG";
+                    BitmapEncoder imageEncoder = png ? new PngBitmapEncoder()
+                        : new JpegBitmapEncoder { QualityLevel = Math.Max(1, plan.Options.Quality) };
+                    imageEncoder.Frames.Add(BitmapFrame.Create(ThumbnailComposer.Compose(plan, plan.Frames[0], metadata, spool.Read)));
+                    imageEncoder.Save(file);
                     file.Position = 0;
-                    var decoded = new JpegBitmapDecoder(file, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames[0];
+                    BitmapDecoder decoder = png
+                        ? new PngBitmapDecoder(file, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad)
+                        : new JpegBitmapDecoder(file, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+                    var decoded = decoder.Frames[0];
                     if (decoded.PixelWidth != plan.Width || decoded.PixelHeight != plan.Height)
-                        throw new InvalidDataException("Unexpected JPEG output dimensions.");
+                        throw new InvalidDataException("Unexpected contact sheet dimensions.");
                 }
                 else
                 {
@@ -311,6 +332,45 @@ internal sealed class ThumbnailGenerator
         }
     }
 
+    private static string? CheckOutputSignature(string source, string path, ThumbnailOptions options, string? projection, bool save)
+    {
+        if (projection is null) return null;
+        static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+        try
+        {
+            var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "VRThumbnailMaker", "OutputSignatures");
+            var entry = Path.Combine(directory, Hash(Path.GetFullPath(path).ToUpperInvariant()));
+            var output = new FileInfo(path);
+            var prefix = $"{output.Length}|{output.LastWriteTimeUtc.Ticks}|";
+            var input = new FileInfo(source);
+            var current = prefix + Hash(JsonSerializer.Serialize(new
+            {
+                Source = input.FullName.ToUpperInvariant(), input.Length, input.LastWriteTimeUtc, Options = options, Projection = projection
+            }));
+            if (!save)
+            {
+                if (!File.Exists(entry)) return "Output settings unknown";
+                var previous = File.ReadAllText(entry);
+                if (!previous.StartsWith(prefix, StringComparison.Ordinal)) return "Output settings unknown";
+                return previous == current ? null : "Output settings changed";
+            }
+            Directory.CreateDirectory(directory);
+            var temporary = entry + "." + Guid.NewGuid().ToString("N");
+            try
+            {
+                File.WriteAllText(temporary, current);
+                File.Move(temporary, entry, overwrite: true);
+            }
+            finally { File.Delete(temporary); }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            if (!save) return "Output settings unknown";
+        }
+        return null;
+    }
+
     private static bool IsExistingOutput(string path, ThumbnailOptions options)
     {
         FileAttributes attributes;
@@ -324,6 +384,8 @@ internal sealed class ThumbnailGenerator
         {
             try
             {
+                if (options.Format == AnimationFormat.Png)
+                    return new PngBitmapDecoder(file, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnDemand).Frames.Count == 1;
                 if (file.Length < 4 || file.ReadByte() != 0xff || file.ReadByte() != 0xd8) return false;
                 file.Seek(-2, SeekOrigin.End);
                 if (file.ReadByte() != 0xff || file.ReadByte() != 0xd9) return false;
