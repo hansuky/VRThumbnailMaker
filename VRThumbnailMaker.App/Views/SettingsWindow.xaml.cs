@@ -31,7 +31,7 @@ public partial class SettingsWindow : Window
     public string[] CollisionPolicies { get; } = ["Skip", "Overwrite", "Rename", "Ask"];
     public string[] QueueExitOptions { get; } = ["Ask", "Finish jobs and exit", "Cancel jobs and exit"];
 
-    public SettingsWindow(WorkspaceViewModel workspace)
+    public SettingsWindow(WorkspaceViewModel workspace, bool openStorage = false)
     {
         this.workspace = workspace;
         draft = workspace.Settings.Copy();
@@ -56,6 +56,7 @@ public partial class SettingsWindow : Window
         }
         InitializeComponent();
         DataContext = draft;
+        if (openStorage) StorageTab.IsSelected = true;
         draft.PropertyChanged += (_, _) => Refresh();
         draft.Vr.PropertyChanged += (_, _) => Refresh();
         foreach (var option in draft.Outputs) option.PropertyChanged += (_, _) => Refresh();

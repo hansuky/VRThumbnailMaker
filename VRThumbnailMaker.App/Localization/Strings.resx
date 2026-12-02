@@ -109,4 +109,7 @@
   <data name="Help.QueueFiltered" xml:space="preserve"><value>Add videos visible after applying the current search and filter.</value></data>
   <data name="Help.CenterMagnification" xml:space="preserve"><value>Enlarge the center while keeping the framing fixed. 100% preserves the original mapping. Higher values compress the surroundings.</value></data>
   <data name="Help.EdgeStretchCorrection" xml:space="preserve"><value>Choose Fisheye or Equirectangular projection. Horizontal corrects left and right. Radial corrects outward from the center in every direction. Both keep the framing fixed. 0% disables the correction.</value></data>
+  <data name="Help.OpenStorageSettings" xml:space="preserve"><value>Open Storage settings to save beside the source video or choose another folder.</value></data>
+  <data name="Help.LoadOutputPreset" xml:space="preserve"><value>Apply the preset's output formats and options to the current workspace.</value></data>
+  <data name="Help.SaveOutputPreset" xml:space="preserve"><value>Save the enabled formats and all output options under the entered name.</value></data>
 </root>

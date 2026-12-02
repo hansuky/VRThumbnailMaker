@@ -48,20 +48,7 @@ public sealed partial class WorkspaceViewModel
         var updated = VrPresets.Append(preset).ToArray();
         try
         {
-            await Task.Run(async () =>
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(PresetPath)!);
-                var temporary = PresetPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
-                try
-                {
-                    await File.WriteAllTextAsync(temporary, JsonSerializer.Serialize(updated));
-                    File.Move(temporary, PresetPath, overwrite: true);
-                }
-                finally
-                {
-                    File.Delete(temporary);
-                }
-            });
+            await WritePresetsAsync(PresetPath, updated);
             VrPresets.Add(preset);
             SelectedVrPreset = preset;
             VrPresetName = "";
@@ -73,6 +60,18 @@ public sealed partial class WorkspaceViewModel
             AddLog("Error", "VR Presets", error.Message);
         }
     }
+
+    private static Task WritePresetsAsync<T>(string path, T presets) => Task.Run(async () =>
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            await File.WriteAllTextAsync(temporary, JsonSerializer.Serialize(presets));
+            File.Move(temporary, path, overwrite: true);
+        }
+        finally { File.Delete(temporary); }
+    });
 
     [RelayCommand(CanExecute = nameof(CanLoadVrPreset))]
     private void ApplyVrPreset()

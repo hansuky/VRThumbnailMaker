@@ -302,12 +302,34 @@
                                     <ComboBox ItemsSource="{Binding Scopes}" SelectedItem="{Binding Scope}" Margin="0,0,0,7" ToolTip="{loc:Loc Key='Help.Scope'}" ToolTipService.ShowOnDisabled="True"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{loc:Loc}"/></DataTemplate></ComboBox.ItemTemplate></ComboBox>
                                     <Button Content="{loc:Loc Key='Apply to Scope'}" Style="{StaticResource Primary}" Command="{Binding ApplyVrCommand}" CommandParameter="{Binding Selection}" Margin="0" ToolTip="{loc:Loc Key='Help.ApplyToScope'}" ToolTipService.ShowOnDisabled="True"/></StackPanel></DataTemplate></Setter.Value></Setter></DataTrigger>
                                 <DataTrigger Binding="{Binding Tab}" Value="1"><Setter Property="ContentTemplate"><Setter.Value><DataTemplate><StackPanel Margin="11"><TextBlock Text="{loc:Loc Key='Output Settings'}" Style="{StaticResource Heading}"/>
+                                    <TextBlock Text="{loc:Loc Key='Output Presets'}" Style="{StaticResource Heading}"/>
+                                    <DockPanel Margin="0,0,0,5">
+                                        <Button DockPanel.Dock="Right" Content="{loc:Loc Key='Load'}" Command="{Binding ApplyOutputPresetCommand}"
+                                                Margin="6,0,0,0" ToolTip="{loc:Loc Key='Help.LoadOutputPreset'}"/>
+                                        <ComboBox ItemsSource="{Binding OutputPresets}" SelectedItem="{Binding SelectedOutputPreset}"
+                                                  AutomationProperties.Name="{loc:Loc Key='Output Presets'}">
+                                            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{loc:Loc Path=Name}"/></DataTemplate></ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                    </DockPanel>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="{loc:Loc Key='Save Preset'}" Command="{Binding SaveOutputPresetCommand}"
+                                                Margin="6,0,0,0" ToolTip="{loc:Loc Key='Help.SaveOutputPreset'}"/>
+                                        <TextBox Text="{Binding OutputPresetName, UpdateSourceTrigger=PropertyChanged}" MaxLength="80"
+                                                 AutomationProperties.Name="{loc:Loc Key='New preset name'}" ToolTip="{loc:Loc Key='New preset name'}">
+                                            <TextBox.InputBindings><KeyBinding Key="Enter" Command="{Binding SaveOutputPresetCommand}"/></TextBox.InputBindings>
+                                        </TextBox>
+                                    </DockPanel>
+                                    <TextBlock Text="{loc:Loc Path=OutputPresetStatus}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,6"/>
                                     <ItemsControl ItemsSource="{Binding Settings.Outputs}"><ItemsControl.ItemTemplate><DataTemplate><CheckBox Content="{loc:Loc Path=Title}" IsChecked="{Binding Enabled}" ToolTip="{loc:Loc Key='Help.Enabled'}" ToolTipService.ShowOnDisabled="True"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
                                     <Separator Margin="0,9"/>
                                     <TextBlock Text="{loc:Loc Path=CurrentOutput.Title}" Style="{StaticResource Heading}"/>
                                     <ContentControl Content="{Binding CurrentOutput}" ContentTemplate="{StaticResource OutputFields}"/>
                                     <Separator Margin="0,9"/>
                                     <TextBlock Text="{loc:Loc Key='Expected Destination'}" Style="{StaticResource Heading}"/>
+                                    <Button Content="{loc:Loc Key='Output location'}"
+                                            Command="{Binding OpenStorageSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            HorizontalAlignment="Left" Margin="0,0,0,5"
+                                            ToolTip="{loc:Loc Key='Help.OpenStorageSettings'}"/>
                                     <TextBlock Text="{Binding PlannedName}" TextWrapping="Wrap"/>
                                     <TextBlock Text="{Binding PlannedPath}" TextWrapping="Wrap" Style="{StaticResource Muted}" Margin="0,5"/></StackPanel></DataTemplate></Setter.Value></Setter></DataTrigger>
                                 <DataTrigger Binding="{Binding Tab}" Value="2"><Setter Property="ContentTemplate"><Setter.Value><DataTemplate><StackPanel Margin="11"><TextBlock Text="{loc:Loc Key='Job Details'}" Style="{StaticResource Heading}"/>

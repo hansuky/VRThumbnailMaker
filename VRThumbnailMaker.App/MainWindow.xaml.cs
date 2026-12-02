@@ -73,9 +73,16 @@ public partial class MainWindow : Window
                 _ = workspace.LoadLibraryItemAsync(item);
     }
 
-    private void OpenSettings(object sender, RoutedEventArgs e)
+    private void OpenSettings(object sender, RoutedEventArgs e) => ShowSettings();
+
+    public System.Windows.Input.ICommand OpenStorageSettingsCommand =>
+        openStorageSettingsCommand ??= new CommunityToolkit.Mvvm.Input.RelayCommand(() => ShowSettings(openStorage: true));
+
+    private System.Windows.Input.ICommand? openStorageSettingsCommand;
+
+    private void ShowSettings(bool openStorage = false)
     {
-        var settings = new SettingsWindow(workspace) { Owner = this };
+        var settings = new SettingsWindow(workspace, openStorage) { Owner = this };
         settings.ShowDialog();
     }
 

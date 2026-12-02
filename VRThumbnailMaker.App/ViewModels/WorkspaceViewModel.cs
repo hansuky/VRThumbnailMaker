@@ -86,6 +86,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
         Status = "Choose a folder or enter a local or UNC path";
         Connection = "No folder open";
         LoadVrPresets();
+        LoadOutputPresets();
         if (error is not null) AddLog("Error", "Settings", error);
     }
 
