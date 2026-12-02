@@ -89,7 +89,7 @@
   <data name="Wide View" xml:space="preserve"><value>광각 보기</value></data>
   <data name="Ⅱ Pause" xml:space="preserve"><value>Ⅱ 일시 정지</value></data>
   <data name="Add selected to queue" xml:space="preserve"><value>선택한 영상을 큐에 추가</value></data>
-  <data name="Clip WebP" xml:space="preserve"><value>영상 미리보기 WebP</value></data>
+  <data name="Clip WebP" xml:space="preserve"><value>영상 미리보기</value></data>
   <data name="Contact Sheet" xml:space="preserve"><value>정적 컨택트 시트</value></data>
   <data name="Level" xml:space="preserve"><value>수준</value></data>
   <data name="Log" xml:space="preserve"><value>로그</value></data>
@@ -97,7 +97,7 @@
   <data name="Motion Grid" xml:space="preserve"><value>움직이는 컨택트 시트</value></data>
   <data name="Output Preview" xml:space="preserve"><value>출력 미리보기</value></data>
   <data name="Queue" xml:space="preserve"><value>작업 큐</value></data>
-  <data name="Scene WebP" xml:space="preserve"><value>장면 전환 WebP</value></data>
+  <data name="Scene WebP" xml:space="preserve"><value>장면 전환</value></data>
   <data name="Time" xml:space="preserve"><value>시간</value></data>
   <data name="Video / Work" xml:space="preserve"><value>영상 / 작업</value></data>
   <data name="VR Preview" xml:space="preserve"><value>VR 미리보기</value></data>
@@ -173,8 +173,8 @@
   <data name="Warning" xml:space="preserve"><value>경고</value></data>
   <data name="Error" xml:space="preserve"><value>오류</value></data>
   <data name="A · Contact Sheet" xml:space="preserve"><value>A · 정적 컨택트 시트</value></data>
-  <data name="B · Scene WebP" xml:space="preserve"><value>B · 장면 전환 WebP</value></data>
-  <data name="C · Clip WebP" xml:space="preserve"><value>C · 영상 미리보기 WebP</value></data>
+  <data name="B · Scene WebP" xml:space="preserve"><value>B · 장면 전환</value></data>
+  <data name="C · Clip WebP" xml:space="preserve"><value>C · 영상 미리보기</value></data>
   <data name="D · Motion Grid" xml:space="preserve"><value>D · 움직이는 컨택트 시트</value></data>
   <data name="All videos" xml:space="preserve"><value>전체 영상</value></data>
   <data name="Has output" xml:space="preserve"><value>출력 있음</value></data>
@@ -409,4 +409,25 @@
   <data name="Square WebP slideshow (1:1)" xml:space="preserve"><value>정사각형 장면 전환 WebP (1:1)</value></data>
   <data name="Square WebP clips (1:1)" xml:space="preserve"><value>정사각형 영상 구간 WebP (1:1)</value></data>
   <data name="Square moving WebP grid (1:1)" xml:space="preserve"><value>정사각형 움직이는 WebP 그리드 (1:1)</value></data>
+  <data name="WebP" xml:space="preserve"><value>애니메이션 WebP</value></data>
+  <data name="Gif" xml:space="preserve"><value>GIF</value></data>
+  <data name="Mp4" xml:space="preserve"><value>MP4</value></data>
+  <data name="Output format" xml:space="preserve"><value>출력 포맷</value></data>
+  <data name="Video codec" xml:space="preserve"><value>비디오 코덱</value></data>
+  <data name="Encoding device" xml:space="preserve"><value>인코딩 장치</value></data>
+  <data name="Encoder" xml:space="preserve"><value>인코더</value></data>
+  <data name="Rate control" xml:space="preserve"><value>품질 제어</value></data>
+  <data name="Encoding speed" xml:space="preserve"><value>인코딩 속도</value></data>
+  <data name="GIF colors" xml:space="preserve"><value>GIF 색상 수</value></data>
+  <data name="Dithering" xml:space="preserve"><value>디더링</value></data>
+  <data name="Video quality (0–51)" xml:space="preserve"><value>영상 품질 (0–51)</value></data>
+  <data name="Bitrate (kbps)" xml:space="preserve"><value>비트레이트 (kbps)</value></data>
+  <data name="Quality" xml:space="preserve"><value>품질 우선</value></data>
+  <data name="Bitrate" xml:space="preserve"><value>비트레이트 우선</value></data>
+  <data name="Fast" xml:space="preserve"><value>빠르게</value></data>
+  <data name="Balanced" xml:space="preserve"><value>균형</value></data>
+  <data name="Slow" xml:space="preserve"><value>느리게</value></data>
+  <data name="Existing outputs skipped." xml:space="preserve"><value>기존 출력물을 건너뛰었습니다.</value></data>
+  <data name="Preview before encoding. Open the generated file to check compression or palette." xml:space="preserve"><value>인코딩 전 미리보기입니다. 압축이나 팔레트 적용 결과는 생성된 파일에서 확인하세요.</value></data>
+  <data name="Update preset" xml:space="preserve"><value>선택 프리셋 갱신</value></data>
 </root>

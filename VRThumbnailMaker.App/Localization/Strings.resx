@@ -113,4 +113,11 @@
   <data name="Help.LoadOutputPreset" xml:space="preserve"><value>Apply the preset to the selected output tab, keeping the enabled formats as they are.</value></data>
   <data name="Help.SaveOutputPreset" xml:space="preserve"><value>Save the selected output tab's options under the entered name.</value></data>
   <data name="Help.DeleteOutputPreset" xml:space="preserve"><value>Delete the selected user preset from this output tab. Built-in presets are protected.</value></data>
+  <data name="Scene WebP" xml:space="preserve"><value>Slideshow</value></data>
+  <data name="Clip WebP" xml:space="preserve"><value>Video preview</value></data>
+  <data name="B · Scene WebP" xml:space="preserve"><value>B · Slideshow</value></data>
+  <data name="C · Clip WebP" xml:space="preserve"><value>C · Video preview</value></data>
+  <data name="WebP" xml:space="preserve"><value>Animated WebP</value></data>
+  <data name="Gif" xml:space="preserve"><value>GIF</value></data>
+  <data name="Mp4" xml:space="preserve"><value>MP4</value></data>
 </root>

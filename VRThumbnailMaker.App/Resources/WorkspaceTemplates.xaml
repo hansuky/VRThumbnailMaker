@@ -71,6 +71,64 @@
     </DataTemplate>
     <DataTemplate x:Key="OutputFields" DataType="{x:Type vm:OutputOption}">
         <StackPanel>
+            <DockPanel Margin="0,0,0,5" Visibility="{Binding IsAnimated, Converter={StaticResource VisibleIf}}">
+                <TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Output format'}"/>
+                <ComboBox ItemsSource="{x:Static vm:OutputOption.AnimationFormats}" SelectedItem="{Binding Format}">
+                    <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{loc:Loc Path=.}"/></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+            </DockPanel>
+            <DockPanel Margin="0,0,0,5" Visibility="{Binding IsMp4, Converter={StaticResource VisibleIf}}">
+                <TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Video codec'}"/>
+                <ComboBox ItemsSource="{x:Static vm:OutputOption.VideoCodecs}" SelectedItem="{Binding Codec}">
+                    <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{loc:Loc}"/></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+            </DockPanel>
+            <DockPanel Margin="0,0,0,5" Visibility="{Binding IsMp4, Converter={StaticResource VisibleIf}}">
+                <TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Encoding device'}"/>
+                <ComboBox ItemsSource="{x:Static vm:OutputOption.EncoderDevices}" SelectedItem="{Binding EncoderDevice}">
+                    <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{loc:Loc}"/></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+            </DockPanel>
+            <DockPanel Margin="0,0,0,5" Visibility="{Binding IsMp4, Converter={StaticResource VisibleIf}}">
+                <TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Encoder'}"/>
+                <ComboBox ItemsSource="{Binding AvailableEncoders}" SelectedItem="{Binding Encoder}">
+                    <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{loc:Loc}"/></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+            </DockPanel>
+            <DockPanel Margin="0,0,0,5" Visibility="{Binding ShowAdvancedVideoOptions, Converter={StaticResource VisibleIf}}">
+                <TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Rate control'}"/>
+                <ComboBox ItemsSource="{x:Static vm:OutputOption.RateModes}" SelectedItem="{Binding RateMode}">
+                    <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{loc:Loc}"/></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+            </DockPanel>
+            <DockPanel Margin="0,0,0,5" Visibility="{Binding ShowAdvancedVideoOptions, Converter={StaticResource VisibleIf}}">
+                <TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Encoding speed'}"/>
+                <ComboBox ItemsSource="{x:Static vm:OutputOption.Speeds}" SelectedItem="{Binding Speed}">
+                    <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{loc:Loc}"/></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+            </DockPanel>
+            <DockPanel Margin="0,0,0,5" Visibility="{Binding IsGif, Converter={StaticResource VisibleIf}}">
+                <TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='GIF colors'}"/>
+                <ComboBox ItemsSource="{x:Static vm:OutputOption.GifColorCounts}" SelectedItem="{Binding GifColors}">
+                    <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding}"/></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+            </DockPanel>
+            <DockPanel Margin="0,0,0,5" Visibility="{Binding IsGif, Converter={StaticResource VisibleIf}}">
+                <TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Dithering'}"/>
+                <ComboBox ItemsSource="{x:Static vm:OutputOption.DitherModes}" SelectedItem="{Binding GifDither}">
+                    <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{loc:Loc}"/></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+            </DockPanel>
+            <StackPanel Visibility="{Binding IsMp4, Converter={StaticResource VisibleIf}}">
+                <DockPanel Margin="0,0,0,5" Visibility="{Binding IsQuality, Converter={StaticResource VisibleIf}}">
+                    <TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Video quality (0–51)'}"/>
+                    <TextBox Text="{Binding VideoQuality, UpdateSourceTrigger=PropertyChanged}"/>
+                </DockPanel>
+                <DockPanel Margin="0,0,0,5" Visibility="{Binding IsBitrate, Converter={StaticResource VisibleIf}}">
+                    <TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Bitrate (kbps)'}"/>
+                    <TextBox Text="{Binding Bitrate, UpdateSourceTrigger=PropertyChanged}"/>
+                </DockPanel>
+            </StackPanel>
             <DockPanel Margin="0,0,0,5" Visibility="{Binding IsGrid, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Columns'}"/><TextBox Text="{Binding Cols, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.Cols'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
             <DockPanel Margin="0,0,0,5" Visibility="{Binding IsGrid, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Rows'}"/><TextBox Text="{Binding Rows, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.Rows'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
             <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Width (px)'}"/><TextBox Text="{Binding Width, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.Width'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
@@ -81,16 +139,16 @@
             <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Trim start (s)'}"/><TextBox Text="{Binding ExcludeStart, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.ExcludeStart'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
             <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Trim end (s)'}"/><TextBox Text="{Binding ExcludeEnd, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.ExcludeEnd'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
             <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Background'}"/><TextBox Text="{Binding Background, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.Background'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
-            <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Quality (%)'}"/><TextBox Text="{Binding Quality, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.Quality'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
+            <DockPanel Margin="0,0,0,5" Visibility="{Binding ShowImageQuality, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Quality (%)'}"/><TextBox Text="{Binding Quality, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.Quality'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
             <CheckBox Content="{loc:Loc Key='Show timestamps'}" IsChecked="{Binding Timestamps}" ToolTip="{loc:Loc Key='Help.ShowTimestamps'}" ToolTipService.ShowOnDisabled="True"/>
             <CheckBox Content="{loc:Loc Key='Show video info'}" IsChecked="{Binding VideoInfo}" ToolTip="{loc:Loc Key='Help.ShowVideoInfo'}" ToolTipService.ShowOnDisabled="True"/>
-            <DockPanel Margin="0,0,0,5" Visibility="{Binding HasFps, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="FPS"/><TextBox Text="{Binding Fps, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.Fps'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
+            <DockPanel Margin="0,0,0,5" Visibility="{Binding ShowFps, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="FPS"/><TextBox Text="{Binding Fps, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.Fps'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
             <DockPanel Margin="0,0,0,5" Visibility="{Binding IsSlideshow, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Scene duration (ms)'}"/><TextBox Text="{Binding SceneMilliseconds, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.SceneMilliseconds'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
             <DockPanel Margin="0,0,0,5" Visibility="{Binding IsSlideshow, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Scene count'}"/><TextBox Text="{Binding SceneCount, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.SceneCount'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
             <DockPanel Margin="0,0,0,5" Visibility="{Binding IsClip, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Clip count'}"/><TextBox Text="{Binding ClipCount, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.ClipCount'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
             <DockPanel Margin="0,0,0,5" Visibility="{Binding IsClip, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Clip length (s)'}"/><TextBox Text="{Binding ClipSeconds, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.ClipSeconds'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
             <DockPanel Margin="0,0,0,5" Visibility="{Binding IsGridAnimation, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Motion length (s)'}"/><TextBox Text="{Binding MotionSeconds, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.MotionSeconds'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
-            <CheckBox Content="{loc:Loc Key='Loop animation'}" IsChecked="{Binding Loop}" Visibility="{Binding IsAnimated, Converter={StaticResource VisibleIf}}" ToolTip="{loc:Loc Key='Help.LoopAnimation'}" ToolTipService.ShowOnDisabled="True"/>
+            <CheckBox Content="{loc:Loc Key='Loop animation'}" IsChecked="{Binding Loop}" Visibility="{Binding ShowLoop, Converter={StaticResource VisibleIf}}" ToolTip="{loc:Loc Key='Help.LoopAnimation'}" ToolTipService.ShowOnDisabled="True"/>
         </StackPanel>
     </DataTemplate>
 </ResourceDictionary>

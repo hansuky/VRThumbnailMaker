@@ -65,7 +65,8 @@ public sealed partial class WorkspaceViewModel
             option.Background, option.Timestamps, option.VideoInfo, option.Quality, option.Loop,
             kind == ThumbnailKind.Slideshow ? option.SceneCount : option.ClipCount,
             option.SceneMilliseconds, option.Fps, kind == ThumbnailKind.MotionGrid ? option.MotionSeconds : option.ClipSeconds,
-            option.ExcludeStart, option.ExcludeEnd);
+            option.ExcludeStart, option.ExcludeEnd, option.Format, option.Codec, option.EncoderDevice, option.Encoder ?? "Automatic",
+            option.IsBitrate ? "Bitrate" : "Quality", option.VideoQuality, option.Bitrate, option.Speed, option.GifColors, option.GifDither);
     }
 
     private IReadOnlyList<DecodeBackend> ThumbnailBackends(GpuAdapter? adapter)
@@ -88,6 +89,7 @@ public sealed partial class WorkspaceViewModel
         var adapter = ChosenAdapter;
         var choices = ThumbnailBackends(adapter);
         var timeout = TimeSpan.FromSeconds(Math.Clamp(Settings.TimeoutSeconds, 1, 600));
+        var fallback = Settings.CpuFallback;
         var dispatcher = Application.Current.Dispatcher;
         var progress = new Progress<ThumbnailProgress>(value =>
         {
@@ -98,6 +100,8 @@ public sealed partial class WorkspaceViewModel
                 SelectedGeneratedFile ??= path;
             }
             if (token.IsCancellationRequested) return;
+            if (!preview && value.Message.Contains("unavailable. Trying", StringComparison.Ordinal))
+                AddLog("Info", Path.GetFileName(source), value.Message);
             OutputStatusText = value.Message;
             OutputProgress = value.Percent;
         });
@@ -108,7 +112,9 @@ public sealed partial class WorkspaceViewModel
                 metadata => CreateTransform(correction, metadata), choices, adapter, timeout, preview, collision,
                 path => dispatcher.Invoke(() => !token.IsCancellationRequested && MessageBox.Show(Application.Current.MainWindow,
                     $"Replace the existing output?\n{path}", "Output collision", MessageBoxButton.YesNo,
-                    MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes), progress, token));
+                    MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes), progress, token,
+                encoders: options => VRThumbnailMaker.Media.Encoding.AnimationEncoder.Available(options.Codec, options.EncoderDevice,
+                    fallback || options.Encoder != "Automatic")));
         }
         finally { thumbnailGate.Release(); }
     }
@@ -177,6 +183,8 @@ public sealed partial class WorkspaceViewModel
             OutputSummary = $"{selected.Name} · {plan.Width}×{plan.Height} preview / {plan.Options.Width}×{plan.Options.Height} output" +
                 (seconds > 0 ? $" · {seconds:0.###} s · {plan.Frames.Count} frames" : "") +
                 $"\n{correction.Eye} · {correction.Projection} · FOV {correction.Fov:0.#}° · Yaw {correction.Yaw:0.#}° · Pitch {correction.Pitch:0.#}° · Roll {correction.Roll:0.#}°";
+            if (plan.Options.Kind != ThumbnailKind.Sheet)
+                OutputSummary += "\n" + Localization.UiLanguage.Text("Preview before encoding. Open the generated file to check compression or palette.");
             OutputTimes = string.Join("  ·  ", latestPreview.Positions.Take(20).Select(value => value.ToString(@"hh\:mm\:ss\.fff")));
             if (latestPreview.Positions.Count > 20) OutputTimes += $"  … +{latestPreview.Positions.Count - 20}";
             OutputStatusText = $"Ready · {run.Backend} · {run.Samples} extracted, {run.Reused} reused";
@@ -258,10 +266,10 @@ public sealed partial class WorkspaceViewModel
             GeneratedFiles = run.Files.Select(file => file.Path).ToArray();
             SelectedGeneratedFile = GeneratedFiles.FirstOrDefault();
             OutputProgress = 100;
-            OutputStatusText = $"Saved {GeneratedFiles.Count}/{outputs.Length} · {run.Backend}";
+            OutputStatusText = run.Backend is null ? "Existing outputs skipped." : $"Saved {GeneratedFiles.Count}/{outputs.Length} · {run.Backend}";
             AddLog("Info", selected.Name, $"{OutputStatusText} · {clock.Elapsed.TotalSeconds:F2}s total · {run.ExtractTime.TotalSeconds:F2}s extraction · {run.Samples} frames · {run.Reused} reused · {run.ReadBytes:N0} AVIO bytes");
             foreach (var file in run.Files)
-                AddLog("Info", Path.GetFileName(file.Path), $"{file.Bytes:N0} bytes · {file.WriteTime.TotalSeconds:F2}s write · {file.Path}");
+                AddLog("Info", Path.GetFileName(file.Path), $"{file.Encoder} · {file.Bytes:N0} bytes · {file.WriteTime.TotalSeconds:F2}s write · {file.Path}");
             if (GeneratedFiles.Count > 0) selected.OutputStatus = $"{GeneratedFiles.Count} matching output(s)";
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { OutputStatusText = "Canceled · completed files were kept"; }

@@ -3,10 +3,17 @@ using VRThumbnailMaker.Media.Decoding;
 namespace VRThumbnailMaker.Media.Thumbnails;
 
 public enum ThumbnailKind { Sheet, Slideshow, Clips, MotionGrid }
+public enum AnimationFormat { WebP, Gif, Mp4 }
 
 public sealed record ThumbnailOptions(ThumbnailKind Kind, int Width, int Height, int Columns, int Rows, double CellAspect,
     int Gap, int Margin, string Background, bool Timestamps, bool VideoInfo, int Quality, bool Loop,
-    int Count, int SceneMilliseconds, int Fps, double ClipSeconds, double ExcludeStart, double ExcludeEnd);
+    int Count, int SceneMilliseconds, int Fps, double ClipSeconds, double ExcludeStart, double ExcludeEnd,
+    AnimationFormat Format = AnimationFormat.WebP, string Codec = "H.264", string EncoderDevice = "Automatic",
+    string Encoder = "Automatic", string RateMode = "Quality", int VideoQuality = 23, int Bitrate = 2000,
+    string Speed = "Balanced", int GifColors = 256, string GifDither = "Bayer")
+{
+    public string Extension => Kind == ThumbnailKind.Sheet ? "jpg" : Format.ToString().ToLowerInvariant();
+}
 
 public readonly record struct ThumbnailCell(ThumbnailSample Sample, int X, int Y);
 public sealed record ThumbnailCanvas(IReadOnlyList<ThumbnailCell> Cells, int DurationMilliseconds);
@@ -17,6 +24,9 @@ public sealed record ThumbnailPlan(ThumbnailOptions Options, int Width, int Heig
         var grid = options.Kind is ThumbnailKind.Sheet or ThumbnailKind.MotionGrid;
         var animated = options.Kind != ThumbnailKind.Sheet;
         var motion = options.Kind is ThumbnailKind.Clips or ThumbnailKind.MotionGrid;
+        if (!preview && animated && options.Format == AnimationFormat.Mp4 &&
+            (options.Width % 2 != 0 || options.Height % 2 != 0))
+            throw new ArgumentException("MP4 width and height must be even.");
         var columns = grid ? options.Columns : 1;
         var rows = grid ? options.Rows : 1;
         if (options.Width is < 32 or > 8192 || options.Height is < 32 or > 8192 ||

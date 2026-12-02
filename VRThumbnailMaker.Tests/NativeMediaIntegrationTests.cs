@@ -6,6 +6,7 @@ using VRThumbnailMaker.Media.Decoding;
 using VRThumbnailMaker.Media.Encoding;
 using VRThumbnailMaker.Media.FFmpeg;
 using VRThumbnailMaker.Media.Rendering;
+using VRThumbnailMaker.Media.Thumbnails;
 using Xunit;
 
 namespace VRThumbnailMaker.Tests;
@@ -16,6 +17,62 @@ public sealed class NativeMediaCollection;
 [Collection("Native media serial")]
 public sealed class NativeMediaIntegrationTests(ITestOutputHelper output)
 {
+    [Theory(Skip = "Set VRTM_TEST_FIXTURES and VRTM_FFMPEG_DIR.", SkipUnless = nameof(HasFixtures))]
+    [InlineData(AnimationFormat.Gif, "gif", "")]
+    [InlineData(AnimationFormat.Mp4, "h264", "H.264")]
+    [InlineData(AnimationFormat.Mp4, "hevc", "HEVC")]
+    [InlineData(AnimationFormat.Mp4, "av1", "AV1")]
+    public async Task AnimationEncodingProducesSeekableVideo(AnimationFormat format, string expectedCodec, string codec)
+    {
+        var token = TestContext.Current.CancellationToken;
+        IReadOnlyList<string> names = format == AnimationFormat.Gif ? [] : AnimationEncoder.Probe(codec, gpu: false);
+        if (format == AnimationFormat.Mp4 && names.Count == 0) Assert.Skip($"No working software encoder for {codec}.");
+        var options = new ThumbnailOptions(ThumbnailKind.Slideshow, 128, 128, 1, 1, 1, 0, 0, "#000000",
+            false, false, 90, true, 3, 200, 10, 1, 0, 0, format, codec);
+        var plan = ThumbnailPlan.Create(options, TimeSpan.FromSeconds(3), preview: false);
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + "." + options.Extension);
+        IEnumerable<WebpFrame> Frames()
+        {
+            foreach (var color in new byte[] { 30, 100, 220 })
+            {
+                var pixels = new byte[128 * 128 * 4];
+                for (var index = 0; index < pixels.Length; index += 4)
+                {
+                    pixels[index + 1] = color;
+                    pixels[index + 3] = 255;
+                }
+                yield return new(new(128, 128, TimeSpan.Zero, pixels), 200);
+            }
+        }
+        try
+        {
+            var failures = new List<string>();
+            var candidates = codec == "H.264" ? new[] { "vrtm_missing_encoder" }.Concat(names).ToArray() : names;
+            var encoder = AnimationEncoder.Encode(path, plan, Frames, candidates, failures.Add, token);
+            if (codec == "H.264")
+            {
+                Assert.Single(failures);
+                Assert.Equal(names[0], encoder);
+            }
+            output.WriteLine($"{format} {encoder}: {new FileInfo(path).Length} bytes");
+            if (format == AnimationFormat.Mp4)
+            {
+                var bytes = File.ReadAllBytes(path);
+                var index = bytes.AsSpan().IndexOf("moov"u8);
+                Assert.True(index >= 0 && index < bytes.AsSpan().IndexOf("mdat"u8), "Fast Start places moov before mdat.");
+            }
+            using var video = await VideoSession.OpenAsync(path, DecodeBackend.Cpu, null, TimeSpan.FromSeconds(15), token);
+            Assert.Equal(expectedCodec, video.Metadata.Video.Codec);
+            Assert.Single(video.Metadata.Streams);
+            Assert.Equal(128, video.Metadata.Video.Width);
+            Assert.Equal(128, video.Metadata.Video.Height);
+            Assert.InRange(video.Metadata.Duration!.Value.TotalSeconds, .59, .61);
+            var early = await video.ExtractAsync(TimeSpan.Zero, FrameSeekMode.AtOrAfter, 128, 128, token);
+            var late = await video.ExtractAsync(TimeSpan.FromSeconds(.4), FrameSeekMode.AtOrAfter, 128, 128, token);
+            Assert.True(late.Pixels[1] > early.Pixels[1] + 70);
+        }
+        finally { File.Delete(path); }
+    }
     private static string? Fixtures => Environment.GetEnvironmentVariable("VRTM_TEST_FIXTURES");
     private static string? NetworkVideo => Environment.GetEnvironmentVariable("VRTM_TEST_NAS_VIDEO");
     public static bool HasFixtures => OperatingSystem.IsWindows() && !string.IsNullOrEmpty(Fixtures);

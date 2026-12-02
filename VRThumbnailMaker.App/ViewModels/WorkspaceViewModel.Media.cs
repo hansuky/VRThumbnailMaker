@@ -70,6 +70,9 @@ public sealed partial class WorkspaceViewModel
                 AddLog(capability.DeviceReady ? "Info" : "Error", capability.Adapter.Name,
                     $"{capability.Backend}: {capability.DeviceError ?? $"device ready · codec candidates {string.Join(", ", capability.CompiledCodecs)}"}");
             RequestFrame(immediate: true);
+            await Task.Run(VRThumbnailMaker.Media.Encoding.AnimationEncoder.Detect);
+            if (!closed)
+                foreach (var output in Settings.Outputs) output.RefreshEncoders();
         }
         catch (Exception error) when (error is IOException or DllNotFoundException or InvalidOperationException or EntryPointNotFoundException or BadImageFormatException or PlatformNotSupportedException)
         {

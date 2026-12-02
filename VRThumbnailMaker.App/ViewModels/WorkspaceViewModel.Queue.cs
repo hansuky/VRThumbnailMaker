@@ -403,12 +403,6 @@ public sealed partial class WorkspaceViewModel
                                 RecordQueueLog("Info", subject, $"{output.Settings.Type} · Awaiting decision · {output.Path}");
                                 continue;
                             }
-                            if (policy == "Skip" && await Task.Run(() => ThumbnailGenerator.IsExistingOutput(output.Path, options.Kind), token))
-                            {
-                                output.Status = "Skipped";
-                                output.Progress = 100;
-                                continue;
-                            }
                             var temporary = QueueTemporaryPath(job, output);
                             if (job.Retries > 0 || output.RetryRequested)
                                 await Task.Run(() => DeleteQueueTemporary(temporary), token);
@@ -454,12 +448,17 @@ public sealed partial class WorkspaceViewModel
                             output.Status = transient ? "Preparing" : outcome.State;
                             output.ResultPath = outcome.ResultPath;
                             output.Error = outcome.Failure?.Message;
+                            output.ActualEncoder = outcome.File?.Encoder;
+                            output.EncoderFallback = outcome.File?.Fallback;
+                            output.ResultBytes = outcome.File?.Bytes;
+                            output.EncodingSeconds = outcome.File?.WriteTime.TotalSeconds;
                             output.Progress = outcome.State is "Completed" or "Skipped" ? 100 : 0;
                             QueueChanged();
                             RecordQueueLog(outcome.Failure is null ? "Info" : "Error", subject,
                                 $"{output.Settings.Type} · {outcome.State} · {outcome.ResultPath ?? output.Error ?? outcome.Path}");
                             if (outcome.State != "Running") _ = SaveQueueAsync();
-                        }), reserved.Contains));
+                        }), reserved.Contains, options => VRThumbnailMaker.Media.Encoding.AnimationEncoder.Available(
+                            options.Codec, options.EncoderDevice, settings.CpuFallback || options.Encoder != "Automatic")));
                     RecordQueueLog("Info", subject, $"{result.Backend} · {result.Samples} frames · {result.Reused} reused · {result.ReadBytes:N0} source bytes");
                     if (retry is not null) throw retry;
                     break;

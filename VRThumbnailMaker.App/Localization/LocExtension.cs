@@ -30,7 +30,7 @@ public sealed class LocExtension : MarkupExtension, IMultiValueConverter
     public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
     {
         if (values[0] is not CultureInfo language) return DependencyProperty.UnsetValue;
-        var key = Key ?? values[1] as string ?? Empty;
+        var key = Key ?? (values[1] switch { string value => value, Enum value => value.ToString(), _ => Empty });
         if (key is null) return "";
         var text = UiLanguage.Translate(key, language);
         return Format is null ? text : string.Format(language, UiLanguage.Translate(Format, language), text);

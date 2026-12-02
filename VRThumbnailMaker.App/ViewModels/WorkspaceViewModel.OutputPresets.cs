@@ -31,12 +31,14 @@ public sealed partial class WorkspaceViewModel
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ApplyOutputPresetCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteOutputPresetCommand))]
+    [NotifyCanExecuteChangedFor(nameof(UpdateOutputPresetCommand))]
     private OutputPreset? selectedOutputPreset;
     [ObservableProperty] private string outputPresetName = "";
     [ObservableProperty] private string outputPresetStatus = "";
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SaveOutputPresetCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteOutputPresetCommand))]
+    [NotifyCanExecuteChangedFor(nameof(UpdateOutputPresetCommand))]
     private bool outputPresetBusy;
 
     private void LoadOutputPresets()
@@ -204,6 +206,38 @@ public sealed partial class WorkspaceViewModel
     }
 
     private bool CanSaveOutputPreset() => !OutputPresetBusy;
+
+    [RelayCommand(CanExecute = nameof(CanDeleteOutputPreset))]
+    private async Task UpdateOutputPresetAsync()
+    {
+        if (!CanDeleteOutputPreset() || SelectedOutputPreset is not { } preset) return;
+        var type = CurrentOutput.Type;
+        var replacement = preset with { Outputs = preset.Outputs.Select(option =>
+            option.Type == type ? CopyOutput(CurrentOutput) : option).ToArray() };
+        // Preserve the membership of presets saved before output tabs were separated.
+        replacement.Outputs.Single(option => option.Type == type).Enabled =
+            preset.Outputs.Single(option => option.Type == type).Enabled;
+        var index = outputPresets.IndexOf(preset);
+        var updated = outputPresets.Where(item => !item.BuiltIn).Select(item =>
+            ReferenceEquals(item, preset) ? replacement : item).ToArray();
+        OutputPresetBusy = true;
+        try
+        {
+            await WritePresetsAsync(outputPresetPath, updated);
+            outputPresets[index] = replacement;
+            if (CurrentOutput.Type == type)
+            {
+                UpdateOutputPresetList(replacement);
+                OutputPresetStatus = "Output preset saved.";
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            OutputPresetStatus = "Preset could not be saved.";
+            AddLog("Error", "Output Presets", error.Message);
+        }
+        finally { OutputPresetBusy = false; }
+    }
 
     private bool CanDeleteOutputPreset() => !OutputPresetBusy &&
         SelectedOutputPreset is { BuiltIn: false } preset && preset.ForType(CurrentOutput.Type) is not null;

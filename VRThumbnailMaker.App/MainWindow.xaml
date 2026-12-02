@@ -322,6 +322,8 @@
                                         </TextBox>
                                     </DockPanel>
                                     <TextBlock Text="{loc:Loc Path=OutputPresetStatus}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,6"/>
+                                    <Button Content="{loc:Loc Key='Update preset'}" Command="{Binding UpdateOutputPresetCommand}"
+                                            HorizontalAlignment="Left" Margin="0,0,0,5"/>
                                     <ItemsControl ItemsSource="{Binding Settings.Outputs}"><ItemsControl.ItemTemplate><DataTemplate><CheckBox Content="{loc:Loc Path=Title}" IsChecked="{Binding Enabled}" ToolTip="{loc:Loc Key='Help.Enabled'}" ToolTipService.ShowOnDisabled="True"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
                                     <Separator Margin="0,9"/>
                                     <TextBlock Text="{loc:Loc Path=CurrentOutput.Title}" Style="{StaticResource Heading}"/>
@@ -342,6 +344,12 @@
                                             <StackPanel Margin="0,4">
                                                 <TextBlock Text="{loc:Loc Path=Label}"/>
                                                 <TextBlock Text="{loc:Loc Path=Status}"/>
+                                                <TextBlock Text="{Binding Settings.Extension}" Style="{StaticResource Muted}"/>
+                                                <TextBlock Text="{Binding Settings.Codec}" Visibility="{Binding Settings.IsMp4, Converter={StaticResource VisibleIf}}" Style="{StaticResource Muted}"/>
+                                                <TextBlock Text="{Binding ActualEncoder}" Style="{StaticResource Muted}"/>
+                                                <TextBlock Text="{Binding EncoderFallback}" TextWrapping="Wrap" Style="{StaticResource Muted}"/>
+                                                <TextBlock Text="{Binding ResultBytes, StringFormat={}{0:N0} B}" Style="{StaticResource Muted}"/>
+                                                <TextBlock Text="{Binding EncodingSeconds, StringFormat={}{0:F2} s}" Style="{StaticResource Muted}"/>
                                                 <TextBlock Text="{Binding Path}" ToolTip="{Binding Path}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
                                                 <TextBlock Text="{Binding ResultPath}" ToolTip="{Binding ResultPath}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
                                                 <TextBlock Text="{Binding Error}" ToolTip="{Binding Error}" Foreground="#F2BB71" TextWrapping="Wrap"/>

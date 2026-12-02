@@ -1,6 +1,8 @@
 using System.IO;
 using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
+using VRThumbnailMaker.Media.Thumbnails;
+using VRThumbnailMaker.Media.Encoding;
 
 namespace VRThumbnailMaker.App.ViewModels;
 
@@ -51,6 +53,10 @@ public sealed partial class QueueOutput(string label, string path, OutputOption 
     [ObservableProperty] private int progress;
     [ObservableProperty] private string? resultPath;
     [ObservableProperty] private string? error;
+    [ObservableProperty] private long? resultBytes;
+    [ObservableProperty] private string? actualEncoder;
+    [ObservableProperty] private string? encoderFallback;
+    [ObservableProperty] private double? encodingSeconds;
     public string? CollisionOverride { get; set; }
     public bool RetryRequested { get; set; }
     public DateTimeOffset? Started { get; set; }
@@ -123,7 +129,41 @@ public sealed partial class OutputOption : ObservableObject
 {
     public string Title { get; init; } = "";
     public string Type { get; init; } = "";
-    public string Extension => Type == "sheet" ? "jpg" : "webp";
+    public string Extension => Type == "sheet" ? "jpg" : Format.ToString().ToLowerInvariant();
+    public bool IsMp4 => IsAnimated && Format == AnimationFormat.Mp4;
+    public bool IsGif => IsAnimated && Format == AnimationFormat.Gif;
+    public bool ShowImageQuality => !IsMp4 && !IsGif;
+    public bool ShowFps => HasFps || IsMp4;
+    public bool ShowLoop => IsAnimated && !IsMp4;
+    public bool ShowAdvancedVideoOptions => IsMp4 && Encoder != "libopenh264";
+    public bool IsBitrate => Encoder == "libopenh264" || RateMode == "Bitrate";
+    public bool IsQuality => !IsBitrate;
+    public static AnimationFormat[] AnimationFormats { get; } = Enum.GetValues<AnimationFormat>();
+    public static string[] VideoCodecs { get; } = ["H.264", "HEVC", "AV1"];
+    public static string[] EncoderDevices { get; } = ["Automatic", "GPU", "CPU"];
+    public static string[] RateModes { get; } = ["Quality", "Bitrate"];
+    public static string[] Speeds { get; } = ["Fast", "Balanced", "Slow"];
+    public static int[] GifColorCounts { get; } = [16, 32, 64, 128, 256];
+    public static string[] DitherModes { get; } = ["None", "Bayer"];
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string[] AvailableEncoders => ["Automatic", .. AnimationEncoder.Available(Codec, EncoderDevice, cpuFallback: true)];
+    internal void RefreshEncoders() => OnPropertyChanged(nameof(AvailableEncoders));
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Extension), nameof(IsMp4), nameof(IsGif), nameof(ShowImageQuality), nameof(ShowFps), nameof(ShowLoop), nameof(ShowAdvancedVideoOptions))]
+    private AnimationFormat format;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(AvailableEncoders))] private string codec = "H.264";
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(AvailableEncoders))] private string encoderDevice = "Automatic";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowAdvancedVideoOptions), nameof(IsBitrate), nameof(IsQuality))]
+    private string encoder = "Automatic";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBitrate), nameof(IsQuality))]
+    private string rateMode = "Quality";
+    [ObservableProperty] private int videoQuality = 23;
+    [ObservableProperty] private int bitrate = 2000;
+    [ObservableProperty] private string speed = "Balanced";
+    [ObservableProperty] private int gifColors = 256;
+    [ObservableProperty] private string gifDither = "Bayer";
     public bool IsGrid => Type is "sheet" or "grid";
     public bool IsSlideshow => Type == "slideshow";
     public bool IsClip => Type == "preview";
@@ -167,7 +207,7 @@ public sealed partial class NamingRule : ObservableObject
         new() { Title = "D · Motion Grid", Pattern = "{filename}.grid.webp" }
     ];
 
-    public static string[] Tokens { get; } = ["filename", "type", "cols", "rows", "width", "height", "eye", "fov", "fps", "date", "ext"];
+    public static string[] Tokens { get; } = ["filename", "type", "cols", "rows", "width", "height", "eye", "fov", "fps", "date", "format", "codec", "ext"];
 
     public string Resolve(string source, OutputOption output, VrOptions vr, DateTime? date = null)
     {
@@ -175,17 +215,22 @@ public sealed partial class NamingRule : ObservableObject
         {
             ["filename"] = Path.GetFileNameWithoutExtension(source),
             ["type"] = output.Type, ["ext"] = output.Extension,
+            ["format"] = output.Extension,
+            ["codec"] = output.IsMp4 ? output.Codec switch { "H.264" => "h264", "HEVC" => "hevc", "AV1" => "av1", _ => null } : null,
             ["cols"] = output.IsGrid ? output.Cols.ToString() : null,
             ["rows"] = output.IsGrid ? output.Rows.ToString() : null,
             ["width"] = output.Width.ToString(), ["height"] = output.Height.ToString(),
             ["eye"] = vr.Eye.ToLowerInvariant(), ["fov"] = FormattableString.Invariant($"{vr.Fov:0.#}"),
-            ["fps"] = output.HasFps ? output.Fps.ToString() : null,
+            ["fps"] = output.ShowFps ? output.Fps.ToString() : null,
             ["date"] = (date ?? DateTime.Today).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
         };
 
         var result = Regex.Replace(Pattern, @"\{([^{}]+)\}", match =>
             values.TryGetValue(match.Groups[1].Value, out var value) && value is not null
                 ? value : throw new ArgumentException($"Unavailable variable: {match.Value}"));
+        if (output.IsAnimated && !Pattern.Contains("{ext}", StringComparison.Ordinal) &&
+            Path.GetExtension(result).ToLowerInvariant() is ".webp" or ".gif" or ".mp4")
+            result = Path.ChangeExtension(result, output.Extension);
         if (result.Length is < 1 or > 255 || result.EndsWith('.') || result.EndsWith(' ') ||
             result.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || result.Contains('{') || result.Contains('}') ||
             Regex.IsMatch(result.Split('.')[0].TrimEnd(), @"^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])$", RegexOptions.IgnoreCase))

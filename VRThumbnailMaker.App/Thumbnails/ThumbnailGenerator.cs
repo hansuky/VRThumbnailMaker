@@ -10,11 +10,11 @@ using VRThumbnailMaker.Media.Thumbnails;
 namespace VRThumbnailMaker.App.Thumbnails;
 
 internal sealed record ThumbnailDestination(ThumbnailOptions Options, string? Path, string? Collision = null, string? TemporaryPath = null);
-internal sealed record ThumbnailOutcome(string Path, string State, string? ResultPath = null, Exception? Failure = null);
+internal sealed record ThumbnailOutcome(string Path, string State, string? ResultPath = null, Exception? Failure = null, ThumbnailFile? File = null);
 internal sealed record ThumbnailProgress(double Percent, string Message, string? CompletedPath = null);
 internal sealed record ThumbnailPreview(ThumbnailPlan Plan, IReadOnlyList<BitmapSource> Images, IReadOnlyList<TimeSpan> Positions);
-internal sealed record ThumbnailFile(string Path, long Bytes, TimeSpan WriteTime);
-internal sealed record ThumbnailRun(ThumbnailPreview? Preview, IReadOnlyList<ThumbnailFile> Files, DecodeBackend Backend, int Samples,
+internal sealed record ThumbnailFile(string Path, long Bytes, TimeSpan WriteTime, string Encoder, string? Fallback);
+internal sealed record ThumbnailRun(ThumbnailPreview? Preview, IReadOnlyList<ThumbnailFile> Files, DecodeBackend? Backend, int Samples,
     int Reused, long ReadBytes, TimeSpan ExtractTime);
 
 internal sealed class ThumbnailGenerator
@@ -28,10 +28,40 @@ internal sealed class ThumbnailGenerator
     public ThumbnailRun Run(string source, IReadOnlyList<ThumbnailDestination> outputs, Func<VideoMetadata, VrTransform> transform,
         IReadOnlyList<DecodeBackend> backends, GpuAdapter? adapter, TimeSpan timeout, bool preview, string collision,
         Func<string, bool> ask, IProgress<ThumbnailProgress> progress, CancellationToken token,
-        Action<ThumbnailOutcome>? outputChanged = null, Func<string, bool>? reserved = null)
+        Action<ThumbnailOutcome>? outputChanged = null, Func<string, bool>? reserved = null,
+        Func<ThumbnailOptions, IReadOnlyList<string>>? encoders = null)
     {
         if (outputs.Count == 0) throw new ArgumentException("Select at least one output.");
         ValidatePaths(source, outputs, preview);
+        if (!preview)
+        {
+            var pending = new List<ThumbnailDestination>();
+            foreach (var output in outputs)
+            {
+                token.ThrowIfCancellationRequested();
+                try
+                {
+                    var policy = output.Collision ?? collision;
+                    if (policy is "Skip" or "Overwrite" && File.Exists(output.Path))
+                    {
+                        if (!IsExistingOutput(output.Path!, output.Options))
+                            throw new IOException("The destination is a link, an unrelated video, or a damaged output.");
+                        if (policy == "Skip")
+                        {
+                            outputChanged?.Invoke(new(output.Path!, "Skipped"));
+                            continue;
+                        }
+                    }
+                    pending.Add(output);
+                }
+                catch (Exception error) when (outputChanged is not null && error is IOException or UnauthorizedAccessException)
+                {
+                    outputChanged(new(output.Path!, "Failed", Failure: error));
+                }
+            }
+            if (pending.Count == 0) return new(null, [], null, 0, 0, 0, TimeSpan.Zero);
+            outputs = pending;
+        }
         Exception? lastError = null;
         for (var i = 0; i < backends.Count; i++)
         {
@@ -129,8 +159,9 @@ internal sealed class ThumbnailGenerator
                     try
                     {
                         var policy = valid[index].Collision ?? collision;
-                        written = Save(plan, metadata, spool, source, path, valid[index].TemporaryPath, policy, ask, token, reserved);
-                        outputChanged?.Invoke(written is not null ? new(path, "Completed", written.Path)
+                        written = Save(plan, metadata, spool, source, path, valid[index].TemporaryPath, policy, ask, token, reserved,
+                            encoders, reason => progress.Report(new(65, reason)));
+                        outputChanged?.Invoke(written is not null ? new(path, "Completed", written.Path, File: written)
                             : new(path, policy == "Ask" ? "Awaiting decision" : "Skipped"));
                     }
                     catch (Exception error) when (outputChanged is not null && error is not OperationCanceledException)
@@ -167,7 +198,7 @@ internal sealed class ThumbnailGenerator
         foreach (var entry in outputs)
         {
             var target = Path.GetFullPath(entry.Path ?? throw new ArgumentException("No output path."));
-            var extension = entry.Options.Kind == ThumbnailKind.Sheet ? ".jpg" : ".webp";
+            var extension = "." + entry.Options.Extension;
             if (!Path.GetExtension(target).Equals(extension, StringComparison.OrdinalIgnoreCase) ||
                 target.Equals(Path.GetFullPath(source), StringComparison.OrdinalIgnoreCase) || !paths.Add(target))
                 throw new ArgumentException($"Unsafe or duplicate output destination: {target}");
@@ -175,9 +206,10 @@ internal sealed class ThumbnailGenerator
     }
 
     private static ThumbnailFile? Save(ThumbnailPlan plan, VideoMetadata metadata, FrameSpool spool, string source,
-        string path, string? temporaryPath, string collision, Func<string, bool> ask, CancellationToken token, Func<string, bool>? reserved)
+        string path, string? temporaryPath, string collision, Func<string, bool> ask, CancellationToken token, Func<string, bool>? reserved,
+        Func<ThumbnailOptions, IReadOnlyList<string>>? encoders, Action<string> fallback)
     {
-        if (collision == "Skip" && IsExistingOutput(path, plan.Options.Kind)) return null;
+        if (collision == "Skip" && IsExistingOutput(path, plan.Options)) return null;
         var directory = Path.GetDirectoryName(path)!;
         Directory.CreateDirectory(directory);
         var temporary = temporaryPath ?? Path.Combine(directory, $".vrtm-{Guid.NewGuid():N}.tmp");
@@ -186,11 +218,38 @@ internal sealed class ThumbnailGenerator
         try
         {
             long bytes;
+            string encoder;
+            var fallbackReasons = new List<string>();
+            IEnumerable<WebpFrame> Frames()
+            {
+                foreach (var canvas in plan.Frames)
+                {
+                    token.ThrowIfCancellationRequested();
+                    yield return new(ThumbnailComposer.Pixels(ThumbnailComposer.Compose(plan, canvas, metadata, spool.Read)),
+                        canvas.DurationMilliseconds);
+                }
+            }
+            if (plan.Options.Kind != ThumbnailKind.Sheet && plan.Options.Format != AnimationFormat.WebP)
+            {
+                using (File.Open(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { temporaryCreated = true; }
+                if (plan.Options.Format == AnimationFormat.Mp4) AnimationEncoder.Detect();
+                encoder = AnimationEncoder.Encode(temporary, plan, Frames, encoders?.Invoke(plan.Options) ?? [], reason =>
+                {
+                    fallbackReasons.Add(reason);
+                    fallback(reason);
+                }, token);
+                if (!IsExistingOutput(temporary, plan.Options)) throw new InvalidDataException("Encoded animation is invalid.");
+                using var file = File.Open(temporary, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+                bytes = file.Length;
+                file.Flush(true);
+            }
+            else
             using (var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
             {
                 temporaryCreated = true;
                 if (plan.Options.Kind == ThumbnailKind.Sheet)
                 {
+                    encoder = "WIC JPEG";
                     var jpeg = new JpegBitmapEncoder { QualityLevel = Math.Max(1, plan.Options.Quality) };
                     jpeg.Frames.Add(BitmapFrame.Create(ThumbnailComposer.Compose(plan, plan.Frames[0], metadata, spool.Read)));
                     jpeg.Save(file);
@@ -201,15 +260,7 @@ internal sealed class ThumbnailGenerator
                 }
                 else
                 {
-                    IEnumerable<WebpFrame> Frames()
-                    {
-                        foreach (var canvas in plan.Frames)
-                        {
-                            token.ThrowIfCancellationRequested();
-                            yield return new(ThumbnailComposer.Pixels(ThumbnailComposer.Compose(plan, canvas, metadata, spool.Read)),
-                                canvas.DurationMilliseconds);
-                        }
-                    }
+                    encoder = "libwebp";
                     WebpEncoder.EncodeAnimation(file, plan.Width, plan.Height, Frames(), plan.Options.Quality,
                         plan.Options.Loop ? (ushort)0 : (ushort)1, token);
                     ValidateWebp(file, plan);
@@ -232,8 +283,8 @@ internal sealed class ThumbnailGenerator
                     var exists = File.Exists(candidate);
                     if (exists && collision == "Rename") continue;
                     if (exists && collision == "Ask" && !allowReplace) return null;
-                    if (exists && !IsExistingOutput(candidate, plan.Options.Kind))
-                        throw new IOException("The destination is a link or is not a recognized output image.");
+                    if (exists && !IsExistingOutput(candidate, plan.Options))
+                        throw new IOException("The destination is a link, an unrelated video, or a damaged output.");
                     if (exists && collision == "Skip") return null;
                     if (exists && !allowReplace) throw new IOException("Unknown file collision policy.");
                     if (Path.GetFullPath(candidate).Equals(Path.GetFullPath(source), StringComparison.OrdinalIgnoreCase))
@@ -242,10 +293,11 @@ internal sealed class ThumbnailGenerator
                     catch (IOException) when (!exists && File.Exists(candidate))
                     {
                         if (collision == "Rename") continue;
-                        if (collision == "Ask" || collision == "Skip" && IsExistingOutput(candidate, plan.Options.Kind)) return null;
+                        if (collision == "Ask" || collision == "Skip" && IsExistingOutput(candidate, plan.Options)) return null;
                         throw;
                     }
-                    return new(candidate, bytes, clock.Elapsed);
+                    return new(candidate, bytes, clock.Elapsed, encoder,
+                        fallbackReasons.Count > 0 ? string.Join(Environment.NewLine, fallbackReasons) : null);
                 }
             }
         }
@@ -259,7 +311,7 @@ internal sealed class ThumbnailGenerator
         }
     }
 
-    internal static bool IsExistingOutput(string path, ThumbnailKind kind)
+    private static bool IsExistingOutput(string path, ThumbnailOptions options)
     {
         FileAttributes attributes;
         try { attributes = File.GetAttributes(path); }
@@ -268,15 +320,73 @@ internal sealed class ThumbnailGenerator
         if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0) return false;
         using var file = File.OpenRead(path);
         Span<byte> header = stackalloc byte[12];
-        if (kind == ThumbnailKind.Sheet)
+        if (options.Kind == ThumbnailKind.Sheet)
         {
-            if (file.Length < 4 || file.ReadByte() != 0xff || file.ReadByte() != 0xd8) return false;
-            file.Seek(-2, SeekOrigin.End);
-            return file.ReadByte() == 0xff && file.ReadByte() == 0xd9;
+            try
+            {
+                if (file.Length < 4 || file.ReadByte() != 0xff || file.ReadByte() != 0xd8) return false;
+                file.Seek(-2, SeekOrigin.End);
+                if (file.ReadByte() != 0xff || file.ReadByte() != 0xd9) return false;
+                file.Position = 0;
+                return new JpegBitmapDecoder(file, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnDemand).Frames.Count == 1;
+            }
+            catch (Exception error) when (error is FileFormatException or NotSupportedException) { return false; }
         }
-        return file.ReadAtLeast(header, header.Length, throwOnEndOfStream: false) == header.Length &&
+        if (options.Format == AnimationFormat.Gif)
+        {
+            try
+            {
+                if (file.Length < 14) return false;
+                file.Seek(-1, SeekOrigin.End);
+                if (file.ReadByte() != 0x3b) return false;
+                file.Position = 0;
+                return new GifBitmapDecoder(file, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnDemand).Frames.Count > 0;
+            }
+            catch (Exception error) when (error is FileFormatException or NotSupportedException) { return false; }
+        }
+        if (options.Format == AnimationFormat.Mp4) return IsGeneratedMp4(file);
+        if (!(file.ReadAtLeast(header, header.Length, throwOnEndOfStream: false) == header.Length &&
             header[..4].SequenceEqual("RIFF"u8) && header[8..].SequenceEqual("WEBP"u8) &&
-            BinaryPrimitives.ReadUInt32LittleEndian(header[4..]) == file.Length - 8;
+            BinaryPrimitives.ReadUInt32LittleEndian(header[4..]) == file.Length - 8)) return false;
+        var animation = false;
+        var frames = false;
+        Span<byte> chunk = stackalloc byte[8];
+        while (file.Position < file.Length)
+        {
+            if (file.ReadAtLeast(chunk, chunk.Length, throwOnEndOfStream: false) != chunk.Length) return false;
+            var size = BinaryPrimitives.ReadUInt32LittleEndian(chunk[4..]);
+            var end = file.Position + size + (size & 1);
+            if (end > file.Length) return false;
+            animation |= chunk[..4].SequenceEqual("ANIM"u8) && size == 6;
+            frames |= chunk[..4].SequenceEqual("ANMF"u8) && size > 16;
+            file.Position = end;
+        }
+        return animation && frames;
+    }
+
+    private static bool IsGeneratedMp4(Stream file)
+    {
+        Span<byte> header = stackalloc byte[8];
+        var branded = false;
+        var media = false;
+        var generated = false;
+        while (file.Position < file.Length)
+        {
+            if (file.ReadAtLeast(header, header.Length, throwOnEndOfStream: false) != header.Length) return false;
+            var size = BinaryPrimitives.ReadUInt32BigEndian(header);
+            if (size < 8 || size - 8 > file.Length - file.Position) return false;
+            var end = file.Position + size - 8;
+            if (header[4..].SequenceEqual("ftyp"u8)) branded = true;
+            if (header[4..].SequenceEqual("mdat"u8) && size > 8) media = true;
+            if (!media && header[4..].SequenceEqual("moov"u8) && size <= 8 * 1024 * 1024)
+            {
+                var bytes = new byte[size - 8];
+                file.ReadExactly(bytes);
+                generated = bytes.AsSpan().IndexOf("VRThumbnailMaker animation"u8) >= 0;
+            }
+            file.Position = end;
+        }
+        return branded && media && generated && file.Position == file.Length;
     }
 
     private static void ValidateWebp(Stream file, ThumbnailPlan plan)
