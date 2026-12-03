@@ -21,6 +21,10 @@ public sealed partial class PreviewSurface
         typeof(PreviewSurface), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
 
     public VrTransform? Viewport { get => (VrTransform?)GetValue(ViewportProperty); set => SetValue(ViewportProperty, value); }
+    public static readonly DependencyProperty ShowProjectionGuidesProperty = DependencyProperty.Register(nameof(ShowProjectionGuides),
+        typeof(bool), typeof(PreviewSurface), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
+    public bool ShowProjectionGuides { get => (bool)GetValue(ShowProjectionGuidesProperty); set => SetValue(ShowProjectionGuidesProperty, value); }
+    public bool IsCorrectedView { get; set; }
 
     private Rect FrameRegion(ImageSource image)
     {
@@ -56,6 +60,13 @@ public sealed partial class PreviewSurface
     {
         viewportResizeHandle = null;
         if (Viewport is not { } view || !HasViewport(view)) return;
+        if (IsCorrectedView)
+        {
+            if (ShowProjectionGuides)
+                DrawProjectionGuides(drawing, frame, (x, y) => new Point(
+                    frame.X + (x + 1) * frame.Width / 2, frame.Y + (1 - y) * frame.Height / 2));
+            return;
+        }
         var eye = EyeRegion(frame, view);
         var pen = new Pen(Brush("#55C7FF"), 2);
         var rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, Radians(view.Yaw)) *
@@ -103,7 +114,37 @@ public sealed partial class PreviewSurface
                 drawing.DrawRectangle(Brush("#0D1117"), pen, new Rect(handle.X - 4, handle.Y - 4, 8, 8));
             }
         }
+        if (ShowProjectionGuides) DrawProjectionGuides(drawing, eye, Project);
         drawing.Pop();
+    }
+
+    private static void DrawProjectionGuides(DrawingContext drawing, Rect region, Func<float, float, Point?> project)
+    {
+        DrawAxis(Brush("#BCFF55"), horizontal: true);
+        DrawAxis(Brush("#FF63D8"), horizontal: false);
+        if (project(0, 0) is { } center)
+            drawing.DrawEllipse(Brush("#57E6FF"), new Pen(Brush("#0D1117"), 1.5), center, 4, 4);
+
+        void DrawAxis(Brush brush, bool horizontal)
+        {
+            var outline = new Pen(Brush("#B00D1117"), 3.5);
+            var line = new Pen(brush, 1.5);
+            Point? previous = null;
+            for (var step = 0; step <= 48; step++)
+            {
+                var value = step / 24f - 1;
+                var point = horizontal ? project(value, 0) : project(0, value);
+                if (point is { } to && previous is { } from &&
+                    Math.Abs(to.X - from.X) < region.Width / 4 && Math.Abs(to.Y - from.Y) < region.Height / 4)
+                {
+                    drawing.DrawLine(outline, from, to);
+                    drawing.DrawLine(line, from, to);
+                }
+                if (point is { } marker && step is 12 or 36)
+                    drawing.DrawEllipse(brush, outline, marker, 3, 3);
+                previous = point;
+            }
+        }
     }
 
     private bool BeginViewportResize(Point point)

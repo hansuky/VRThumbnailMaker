@@ -478,4 +478,9 @@
   <data name="SBS Fisheye 200°" xml:space="preserve"><value>SBS 어안 200°</value></data>
   <data name="SBS Fisheye 220°" xml:space="preserve"><value>SBS 어안 220°</value></data>
   <data name="Use source FOV" xml:space="preserve"><value>원본 화각 사용</value></data>
+  <data name="Choose a video to preview." xml:space="preserve"><value>미리 볼 영상을 선택하세요.</value></data>
+  <data name="Press Preview to load video frames." xml:space="preserve"><value>미리보기를 눌러 영상 프레임을 불러오세요.</value></data>
+  <data name="Help.OutputPreview" xml:space="preserve"><value>현재 설정으로 영상 프레임을 불러옵니다. 애니메이션 미리보기는 준비되면 재생됩니다.</value></data>
+  <data name="Projection guides" xml:space="preserve"><value>투영 안내선</value></data>
+  <data name="Help.ProjectionGuides" xml:space="preserve"><value>원본과 보정 화면에 서로 대응하는 중심점과 가로·세로 안내선을 표시합니다.</value></data>
 </root>

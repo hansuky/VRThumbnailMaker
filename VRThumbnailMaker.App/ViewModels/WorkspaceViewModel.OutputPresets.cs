@@ -285,7 +285,7 @@ public sealed partial class WorkspaceViewModel
         OnPropertyChanged(nameof(Settings));
         OnPropertyChanged(nameof(CurrentOutput));
         RefreshPlan();
-        RefreshThumbnailPreview();
+        InvalidateThumbnailPreview();
         OutputPresetStatus = "Output preset loaded.";
     }
 }

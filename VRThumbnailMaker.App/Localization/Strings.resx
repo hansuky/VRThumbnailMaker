@@ -120,4 +120,6 @@
   <data name="WebP" xml:space="preserve"><value>Animated WebP</value></data>
   <data name="Gif" xml:space="preserve"><value>GIF</value></data>
   <data name="Mp4" xml:space="preserve"><value>MP4</value></data>
+  <data name="Help.OutputPreview" xml:space="preserve"><value>Load video frames with the current settings. Animated previews play when ready.</value></data>
+  <data name="Help.ProjectionGuides" xml:space="preserve"><value>Show matching center points and horizontal and vertical guides on the source and corrected views.</value></data>
 </root>

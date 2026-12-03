@@ -58,6 +58,10 @@ public static class ProjectionGeometry
     {
         var model = transform.Mapping;
         var (h, v) = OutputHalfAngles(transform, aspect);
+        var magnification = Math.Clamp(transform.CenterMagnification, 100, 180) / 100 - 1;
+        var magnify = 1 + magnification * Math.Max(0, 1 - x * x) * Math.Max(0, 1 - y * y);
+        x = (float)(x / magnify);
+        y = (float)(y / magnify);
         var lon = x * h;
         switch (model?.Output)
         {
@@ -77,9 +81,31 @@ public static class ProjectionGeometry
             default:
                 var tangent = Math.Tan(transform.PerspectiveFov * DegreesToHalfRadians);
                 var wide = transform.WideHalfAngleRadians;
+                var strength = Math.Clamp(transform.EdgeStretchCorrection, 0, 100) / 100;
+                var quarter = tangent / (Math.Sqrt(1 + tangent * tangent) + 1);
+                if (strength > 0 && transform.EdgeMode == EdgeStretchMode.Radial)
+                {
+                    var radiusSquared = Math.Clamp(x * x + y * y - x * x * y * y, 0, 1);
+                    var angularScale = (1 - quarter * quarter) / (1 - radiusSquared * quarter * quarter);
+                    var scaleFactor = 1 + (angularScale - 1) * strength;
+                    x = (float)(x * scaleFactor);
+                    y = (float)(y * scaleFactor);
+                }
+                var horizontal = x * tangent;
+                if (strength > 0 && transform.EdgeMode == EdgeStretchMode.Horizontal)
+                {
+                    if (wide > 0)
+                    {
+                        var angle = x * wide;
+                        var longitude = angle + (2 * Math.Atan(x * Math.Tan(transform.WideHalfAngleRadians / 2)) - angle) * strength;
+                        return Vector3.Normalize(new((float)Math.Sin(longitude), (float)(y * tangent / aspect), (float)Math.Cos(longitude)));
+                    }
+                    var u = x * quarter;
+                    horizontal += (2 * u / (1 - u * u) - horizontal) * strength;
+                }
                 return wide > 0
                     ? Vector3.Normalize(new((float)Math.Sin(x * wide), (float)(y * tangent / aspect), (float)Math.Cos(x * wide)))
-                    : Vector3.Normalize(new((float)(x * tangent), (float)(y * tangent / aspect), 1));
+                    : Vector3.Normalize(new((float)horizontal, (float)(y * tangent / aspect), 1));
         }
     }
 

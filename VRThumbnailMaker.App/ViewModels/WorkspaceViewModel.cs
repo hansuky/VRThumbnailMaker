@@ -50,6 +50,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
     [ObservableProperty] private double seek;
     [ObservableProperty] private bool sourceOnly;
     [ObservableProperty] private bool correctedOnly;
+    [ObservableProperty] private bool showProjectionGuides = true;
     [ObservableProperty] private bool isScanning;
 
     public OutputOption CurrentOutput => Settings.Outputs[ActiveOutputIndex];
@@ -82,7 +83,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
             RefreshPlan();
             OnPropertyChanged(nameof(ViewportTransform));
             RequestProjection();
-            RefreshThumbnailPreview();
+            InvalidateThumbnailPreview();
         };
         AttachOutputs();
         Media = [];
@@ -124,7 +125,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
     {
         RefreshPlan();
         if (ReferenceEquals(sender, CurrentOutput) && e.PropertyName != nameof(OutputOption.Enabled))
-            RefreshThumbnailPreview();
+            InvalidateThumbnailPreview();
     }
 
     public void ApplySettings(UserSettings updated)
@@ -140,7 +141,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
         ClearFrame();
         RequestFrame(immediate: true);
         Status = "Settings saved";
-        RefreshThumbnailPreview();
+        InvalidateThumbnailPreview();
         AddLog("Info", "Settings", Status);
     }
 
@@ -160,12 +161,13 @@ public sealed partial class WorkspaceViewModel : ObservableObject
         RefreshOutputPresets();
         OnPropertyChanged(nameof(CurrentOutput));
         RefreshPlan();
-        RefreshThumbnailPreview();
+        InvalidateThumbnailPreview();
     }
 
     partial void OnSelectedMediaChanged(MediaItem? value)
     {
-        RefreshThumbnailPreview();
+        PlayOutputCommand.NotifyCanExecuteChanged();
+        InvalidateThumbnailPreview();
         ClearFrame();
         FrameStatus = mediaReady ? "Select a video" : VideoProcessingStatus;
         Seek = 0;

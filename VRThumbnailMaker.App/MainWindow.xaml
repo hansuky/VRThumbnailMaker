@@ -123,7 +123,7 @@
   </DockPanel>
   <Grid>
    <c:PreviewSurface Sample="{Binding SelectedMedia.Sample, FallbackValue=False}" Stereo="True" Frame="{Binding SourceFrame}"
-                     Correction="{Binding Correction}" Viewport="{Binding ViewportTransform}" ToolTip="{loc:Loc Key='Help.SourceViewport'}"/>
+                     Correction="{Binding Correction}" Viewport="{Binding ViewportTransform}" ShowProjectionGuides="{Binding ShowProjectionGuides}" ToolTip="{loc:Loc Key='Help.SourceViewport'}"/>
    <Border Background="#D21C2128" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="9" Padding="7,4" IsHitTestVisible="False">
     <TextBlock Text="{loc:Loc Path=PreviewLabel}" Style="{StaticResource Muted}"/>
    </Border>
@@ -139,7 +139,8 @@
    <TextBlock Text="{loc:Loc Key='CORRECTED'}" FontWeight="SemiBold"/>
   </DockPanel>
   <Grid>
-   <c:PreviewSurface Sample="{Binding SelectedMedia.Sample, FallbackValue=False}" Correction="{Binding Correction}" Frame="{Binding ProjectedFrame}" ToolTip="{loc:Loc Key='Help.CorrectedViewport'}"/>
+   <c:PreviewSurface Sample="{Binding SelectedMedia.Sample, FallbackValue=False}" Correction="{Binding Correction}" Frame="{Binding ProjectedFrame}"
+                     IsCorrectedView="True" Viewport="{Binding ViewportTransform}" ShowProjectionGuides="{Binding ShowProjectionGuides}" ToolTip="{loc:Loc Key='Help.CorrectedViewport'}"/>
    <Border Background="#D21C2128" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="9" Padding="7,4" IsHitTestVisible="False">
     <TextBlock Text="{loc:Loc Path=PreviewLabel}" Style="{StaticResource Muted}"/>
    </Border>
@@ -176,12 +177,12 @@
                             <TabItem Header="{loc:Loc Key='Contact Sheet'}"/><TabItem Header="{loc:Loc Key='Scene WebP'}"/><TabItem Header="{loc:Loc Key='Clip WebP'}"/><TabItem Header="{loc:Loc Key='Motion Grid'}"/>
                         </TabControl>
                         <StackPanel DockPanel.Dock="Bottom" Margin="0,7,0,0">
-                            <TextBlock Text="{Binding OutputSummary}" TextWrapping="Wrap"/>
+                            <TextBlock Text="{loc:Loc Path=OutputSummary}" TextWrapping="Wrap"/>
                             <TextBlock Text="{Binding OutputTimes}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis" ToolTip="{Binding OutputTimes}"/>
                             <TextBlock Text="{loc:Loc Path=OutputStatusText}" TextWrapping="Wrap" Style="{StaticResource Muted}" Margin="0,3,0,4"/>
                             <ProgressBar Height="4" Minimum="0" Maximum="100" Value="{Binding OutputProgress}" Margin="0,0,0,6"/>
                             <WrapPanel>
-                                <Button Content="{loc:Loc Key='▶ Preview'}" Command="{Binding PlayOutputCommand}" ToolTip="{loc:Loc Key='Help.Preview'}" ToolTipService.ShowOnDisabled="True"/>
+                                <Button Content="{loc:Loc Key='▶ Preview'}" Command="{Binding PlayOutputCommand}" ToolTip="{loc:Loc Key='Help.OutputPreview'}" ToolTipService.ShowOnDisabled="True"/>
                                 <Button Content="{loc:Loc Key='Ⅱ Pause'}" Command="{Binding PauseOutputCommand}" ToolTip="{loc:Loc Key='Help.Pause'}" ToolTipService.ShowOnDisabled="True"/>
                                 <Button Content="{loc:Loc Key='Generate enabled outputs'}" Command="{Binding GenerateThumbnailsCommand}" Style="{StaticResource Primary}" ToolTip="{loc:Loc Key='Help.GenerateEnabledOutputs'}" ToolTipService.ShowOnDisabled="True"/>
                                 <Button Content="{loc:Loc Key='Cancel generation'}" Command="{Binding CancelThumbnailOutputCommand}" IsEnabled="{Binding OutputBusy}" ToolTip="{loc:Loc Key='Help.CancelGeneration'}" ToolTipService.ShowOnDisabled="True"/>
@@ -192,7 +193,7 @@
                                 <ComboBox ItemsSource="{Binding GeneratedFiles}" SelectedItem="{Binding SelectedGeneratedFile}" AutomationProperties.Name="{loc:Loc Key='Generated outputs'}" ToolTip="{loc:Loc Key='Help.SelectedGeneratedFile'}" ToolTipService.ShowOnDisabled="True"/>
                             </DockPanel>
                         </StackPanel>
-                        <c:PreviewSurface Frame="{Binding OutputImage}"/>
+                        <c:PreviewSurface Frame="{Binding OutputImage}" Output="{Binding CurrentOutput}"/>
                     </DockPanel>
                 </TabItem>
                 <TabItem Header="{loc:Loc Key='Queue'}">
@@ -278,6 +279,8 @@
                                     <TextBlock Text="{loc:Loc Path=VideoProcessingStatus}" Style="{StaticResource Muted}" TextWrapping="Wrap"/>
                                     <TextBlock Text="{Binding MediaDetails}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                                     <ContentControl Content="{Binding Correction}" ContentTemplate="{StaticResource VrFields}" Margin="0,13,0,3"/>
+                                    <CheckBox Content="{loc:Loc Key='Projection guides'}" IsChecked="{Binding ShowProjectionGuides}"
+                                              ToolTip="{loc:Loc Key='Help.ProjectionGuides'}" Margin="0,0,0,6"/>
                                     <ComboBox ItemsSource="{Binding PreviewAspects}" SelectedItem="{Binding Correction.PreviewAspect}"
                                               AutomationProperties.Name="{loc:Loc Key='VR preview aspect ratio'}" Margin="0,0,0,6" ToolTip="{loc:Loc Key='Help.Correction.PreviewAspect'}" ToolTipService.ShowOnDisabled="True"/>
                                     <CheckBox Content="{loc:Loc Key='Wide View'}" IsChecked="{Binding Correction.WideView}"

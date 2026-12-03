@@ -44,16 +44,15 @@ public sealed partial class PreviewSurface : FrameworkElement
         var bounds = new Rect(RenderSize);
         drawing.DrawRectangle(Brush("#0D1117"), null, bounds);
         if (bounds.Width < 16 || bounds.Height < 16) return;
-        if (Output is { } output)
-        {
-            DrawOutput(drawing, bounds, output);
-            return;
-        }
         if (Frame is { } actual)
         {
             var region = FrameRegion(actual);
             drawing.DrawImage(actual, region);
             DrawViewport(drawing, region);
+        }
+        else if (Output is { } output)
+        {
+            DrawOutput(drawing, bounds, output);
         }
         else if (Sample && Stereo)
         {
@@ -74,10 +73,12 @@ public sealed partial class PreviewSurface : FrameworkElement
 
     private void DrawOutput(DrawingContext drawing, Rect bounds, OutputOption output)
     {
-        var columns = output.IsGrid ? Math.Clamp(output.Cols, 1, 20) : 1;
-        var rows = output.IsGrid ? Math.Clamp(output.Rows, 1, 20) : 1;
+        var columns = output.IsGrid ? output.Cols : 1;
+        var rows = output.IsGrid ? output.Rows : 1;
+        if (columns < 1 || rows < 1 || (long)columns * rows > 4096 ||
+            output.Width < 1 || output.Height < 1) return;
         var available = new Size(bounds.Width - 16, bounds.Height - 16);
-        var aspect = (double)Math.Clamp(output.Width, 1, 16384) / Math.Clamp(output.Height, 1, 16384);
+        var aspect = (double)output.Width / output.Height;
         var width = Math.Min(available.Width, available.Height * aspect);
         var height = width / aspect;
         var region = new Rect((bounds.Width - width) / 2, (bounds.Height - height) / 2, width, height);
@@ -90,10 +91,15 @@ public sealed partial class PreviewSurface : FrameworkElement
         catch (FormatException) { }
 
         drawing.DrawRectangle(background, null, region);
-        var gap = Math.Min(Math.Clamp(output.Gap, 0, 64) * width / Math.Max(1, output.Width),
-            Math.Min(width / (columns * 2), height / (rows * 2)));
-        var cellWidth = (width - (columns + 1) * gap) / columns;
-        var cellHeight = (height - (rows + 1) * gap) / rows;
+        var scale = width / output.Width;
+        var gap = output.IsGrid ? Math.Max(0, output.Gap) * scale : 0;
+        var margin = output.IsGrid ? Math.Max(0, output.Margin) * scale : 0;
+        var header = output.IsGrid && output.VideoInfo ? Math.Clamp(output.Height / 20, 24, 80) * scale : 0;
+        var cellWidth = (width - 2 * margin - (columns - 1) * gap) / columns;
+        var cellHeight = (height - 2 * margin - header - (rows - 1) * gap) / rows;
+        if (cellWidth <= 0 || cellHeight <= 0) return;
+        var cellFill = Brush("#222D39");
+        var cellBorder = new Pen(Brush("#526579"), 1);
         var aspectParts = output.Aspect?.Split(':');
         var cellAspect = aspectParts is { Length: 2 } &&
             double.TryParse(aspectParts[0], out var aspectWidth) && double.TryParse(aspectParts[1], out var aspectHeight) &&
@@ -102,7 +108,8 @@ public sealed partial class PreviewSurface : FrameworkElement
         {
             for (var column = 0; column < columns; column++)
             {
-                var box = new Rect(region.X + gap + column * (cellWidth + gap), region.Y + gap + row * (cellHeight + gap), cellWidth, cellHeight);
+                var box = new Rect(region.X + margin + column * (cellWidth + gap),
+                    region.Y + header + margin + row * (cellHeight + gap), cellWidth, cellHeight);
                 if (cellAspect > 0)
                 {
                     var fittedWidth = Math.Min(box.Width, box.Height * cellAspect);
@@ -111,20 +118,12 @@ public sealed partial class PreviewSurface : FrameworkElement
                 }
                 var index = row * columns + column;
                 if (Sample) DrawScene(drawing, box, index);
-                else if (index == 0 && Frame is { } frame && box.Width > 0 && box.Height > 0)
-                {
-                    var scale = Math.Min(box.Width / frame.Width, box.Height / frame.Height);
-                    var widthFit = frame.Width * scale;
-                    var heightFit = frame.Height * scale;
-                    drawing.DrawImage(frame, new Rect(box.X + (box.Width - widthFit) / 2, box.Y + (box.Height - heightFit) / 2,
-                        widthFit, heightFit));
-                }
-                else drawing.DrawRectangle(Brush("#222D39"), new Pen(Brush("#35465A"), 1), box);
+                else drawing.DrawRectangle(cellFill, cellBorder, box);
                 if (output.Timestamps && box.Width > 54 && box.Height > 25)
                     DrawLabel(drawing, Sample ? TimeSpan.FromSeconds(index * Duration / (rows * columns)).ToString(@"mm\:ss") : "—", box.BottomLeft + new Vector(5, -19));
             }
         }
-        if (output.VideoInfo)
+        if (header >= 20)
             DrawLabel(drawing, $"{output.Width} × {output.Height} · {columns} × {rows}", region.TopLeft + new Vector(5, 5));
     }
 
@@ -174,7 +173,7 @@ public sealed partial class PreviewSurface : FrameworkElement
     {
         if (Correction is null) return;
         var point = e.GetPosition(this);
-        if (Viewport is not null && !BeginViewportResize(point) && !MoveViewport(point, clamp: false)) return;
+        if (!IsCorrectedView && Viewport is not null && !BeginViewportResize(point) && !MoveViewport(point, clamp: false)) return;
         dragStart = point;
         CaptureMouse();
         e.Handled = true;
@@ -184,7 +183,7 @@ public sealed partial class PreviewSurface : FrameworkElement
     {
         if (dragStart is not { } previous || Correction is not { } correction || !IsMouseCaptured) return;
         var current = e.GetPosition(this);
-        if (Viewport is not null)
+        if (!IsCorrectedView && Viewport is not null)
         {
             if (resizingViewport) ResizeViewport(current);
             else MoveViewport(current, clamp: true);

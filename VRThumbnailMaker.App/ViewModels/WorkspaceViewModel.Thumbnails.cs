@@ -21,7 +21,6 @@ public sealed partial class WorkspaceViewModel
     private DispatcherTimer? outputTimer;
     private ThumbnailPreview? latestPreview;
     private int previewIndex;
-    private bool outputPreviewDirty;
 
     [ObservableProperty] private BitmapSource? outputImage;
     [ObservableProperty] private string outputSummary = "Choose a video to preview.";
@@ -30,14 +29,16 @@ public sealed partial class WorkspaceViewModel
     [ObservableProperty] private double outputProgress;
     [ObservableProperty] private IReadOnlyList<string> generatedFiles = [];
     [ObservableProperty] private string? selectedGeneratedFile;
-    [ObservableProperty] private bool outputBusy;
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PlayOutputCommand))]
+    private bool outputBusy;
 
     partial void OnTabChanged(int value)
     {
         if (value == 1)
         {
             CancelPlayback();
-            RefreshThumbnailPreview();
+            InvalidateThumbnailPreview();
         }
         else
         {
@@ -95,13 +96,12 @@ public sealed partial class WorkspaceViewModel
         var dispatcher = Application.Current.Dispatcher;
         var progress = new Progress<ThumbnailProgress>(value =>
         {
-            if (closed || (preview && OutputBusy)) return;
+            if (closed || token.IsCancellationRequested || (preview && OutputBusy)) return;
             if (!preview && value.CompletedPath is { } path && !GeneratedFiles.Contains(path))
             {
                 GeneratedFiles = [.. GeneratedFiles, path];
                 SelectedGeneratedFile ??= path;
             }
-            if (token.IsCancellationRequested) return;
             if (!preview && (value.Message.Contains("unavailable. Trying", StringComparison.Ordinal) ||
                 value.IsOutputNotice))
                 AddLog("Info", Path.GetFileName(source), value.Message);
@@ -147,7 +147,7 @@ public sealed partial class WorkspaceViewModel
         return completion.Task;
     }
 
-    private async void RefreshThumbnailPreview()
+    private void InvalidateThumbnailPreview()
     {
         thumbnailPreviewRequest?.Cancel();
         outputTimer?.Stop();
@@ -155,18 +155,25 @@ public sealed partial class WorkspaceViewModel
         latestPreview = null;
         OutputImage = null;
         OutputTimes = "";
-        if (OutputBusy)
-        {
-            outputPreviewDirty = true;
-            return;
-        }
-        if (SelectedMedia is not { } selected)
-        {
-            OutputSummary = "Choose a video to preview.";
-            OutputStatusText = "";
-            return;
-        }
+        if (OutputBusy) return;
+        OutputSummary = SelectedMedia is { } selected
+            ? $"{selected.Name} · {CurrentOutput.Width}×{CurrentOutput.Height}"
+            : "Choose a video to preview.";
+        OutputStatusText = SelectedMedia is null ? "" : "Press Preview to load video frames.";
+        OutputProgress = 0;
+    }
 
+    private bool CanPlayOutput() => SelectedMedia is not null && !OutputBusy;
+
+    [RelayCommand(CanExecute = nameof(CanPlayOutput))]
+    private async Task PlayOutputAsync()
+    {
+        if (SelectedMedia is not { } selected || OutputBusy || closed || Tab != 1) return;
+        if (latestPreview is not null)
+        {
+            StartOutputPlayback();
+            return;
+        }
         using var request = new CancellationTokenSource();
         thumbnailPreviewRequest = request;
         var token = request.Token;
@@ -174,7 +181,6 @@ public sealed partial class WorkspaceViewModel
         {
             OutputSummary = $"{selected.Name} · {CurrentOutput.Width}×{CurrentOutput.Height} output";
             OutputStatusText = "Preparing preview…";
-            await Task.Delay(240, token);
             var correction = Correction.Copy();
             var run = await RunThumbnailsAsync(selected.Path, [new(GetThumbnailOptions(CurrentOutput), null)],
                 correction, true, "Skip", token);
@@ -193,6 +199,7 @@ public sealed partial class WorkspaceViewModel
             if (latestPreview.Positions.Count > 20) OutputTimes += $"  … +{latestPreview.Positions.Count - 20}";
             OutputStatusText = $"Ready · {run.Backend} · {run.Samples} extracted, {run.Reused} reused";
             OutputProgress = 100;
+            StartOutputPlayback();
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception error)
@@ -206,8 +213,7 @@ public sealed partial class WorkspaceViewModel
         finally { if (ReferenceEquals(thumbnailPreviewRequest, request)) thumbnailPreviewRequest = null; }
     }
 
-    [RelayCommand]
-    private void PlayOutput()
+    private void StartOutputPlayback()
     {
         if (latestPreview is not { Images.Count: > 1 } preview) return;
         OutputImage = preview.Images[previewIndex];
@@ -250,7 +256,6 @@ public sealed partial class WorkspaceViewModel
         using var request = new CancellationTokenSource();
         thumbnailExportRequest = request;
         OutputBusy = true;
-        outputPreviewDirty = false;
         GeneratedFiles = [];
         SelectedGeneratedFile = null;
         OutputProgress = 0;
@@ -286,11 +291,6 @@ public sealed partial class WorkspaceViewModel
         {
             OutputBusy = false;
             thumbnailExportRequest = null;
-            if (outputPreviewDirty)
-            {
-                outputPreviewDirty = false;
-                RefreshThumbnailPreview();
-            }
         }
     }
 
