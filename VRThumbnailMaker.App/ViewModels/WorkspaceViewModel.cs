@@ -78,8 +78,10 @@ public sealed partial class WorkspaceViewModel : ObservableObject
         if (storage is not null) queueStore = storage;
         settings = UserSettings.Load(out var error);
         foreach (var folder in settings.RecentFolders.Take(12)) RecentFolders.Add(folder);
-        Correction.PropertyChanged += (_, _) =>
+        Correction.PropertyChanged += (_, args) =>
         {
+            if (!Correction.IsLoading && args.PropertyName is nameof(VrOptions.InputProjectionPreset) or nameof(VrOptions.OutputProjectionPreset))
+                RememberCorrection();
             RefreshPlan();
             OnPropertyChanged(nameof(ViewportTransform));
             RequestProjection();
@@ -187,7 +189,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
         else if (path is not null && FolderCorrection(path) is { } folder)
             Correction.Load(folder);
         else
-            Correction.Load(Settings.Vr);
+            Correction.Load(presetSelection.LastCorrection ?? Settings.Vr);
     }
 
     private VrOptions? FolderCorrection(string path)

@@ -130,14 +130,39 @@ public sealed partial class VrOptions : ObservableObject
         "SBS Fisheye 180°", "SBS Fisheye 190°", "SBS Fisheye 200°", "SBS Fisheye 220°"];
     public static string[] OutputProjectionPresets { get; } = ["Natural View", "Wide View 110°", "Ultra Wide View",
         "Wide Panorama", "Full Panorama", "Full Spherical View", "Original Single Eye"];
-    [ObservableProperty] [property: System.Text.Json.Serialization.JsonIgnore]
+    internal bool IsLoading { get; private set; }
     private string? inputProjectionPreset;
-    [ObservableProperty] [property: System.Text.Json.Serialization.JsonIgnore]
     private string? outputProjectionPreset;
-
-    partial void OnInputProjectionPresetChanged(string? value)
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? InputProjectionPreset
     {
-        if (value is null) return;
+        get => inputProjectionPreset;
+        set
+        {
+            if (inputProjectionPreset == value) return;
+            inputProjectionPreset = value;
+            ApplyInputProjectionPreset(value);
+            OnPropertyChanged();
+        }
+    }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? OutputProjectionPreset
+    {
+        get => outputProjectionPreset;
+        set
+        {
+            if (outputProjectionPreset == value) return;
+            outputProjectionPreset = value;
+            ApplyOutputProjectionPreset(value);
+            OnPropertyChanged();
+        }
+    }
+    public string? SavedInputProjectionPreset { get => inputProjectionPreset; init => inputProjectionPreset = value; }
+    public string? SavedOutputProjectionPreset { get => outputProjectionPreset; init => outputProjectionPreset = value; }
+
+    private void ApplyInputProjectionPreset(string? value)
+    {
+        if (IsLoading || value is null || !InputProjectionPresets.Contains(value)) return;
         StereoLayout = "SBS";
         if (Eye == "None") Eye = "Left";
         InputMode = value.Contains("Fisheye", StringComparison.Ordinal) ? "Equidistant" : "Equirectangular";
@@ -150,12 +175,11 @@ public sealed partial class VrOptions : ObservableObject
             _ => 180
         };
         SourceVertical = InputMode == "Equidistant" ? SourceHorizontal : 180;
-        InputProjectionPreset = null;
     }
 
-    partial void OnOutputProjectionPresetChanged(string? value)
+    private void ApplyOutputProjectionPreset(string? value)
     {
-        if (value is null) return;
+        if (IsLoading || value is null || !OutputProjectionPresets.Contains(value)) return;
         var (mode, horizontal) = value switch
         {
             "Natural View" => ("Rectilinear", 90d),
@@ -173,7 +197,6 @@ public sealed partial class VrOptions : ObservableObject
         UseSourceFov = value == "Full Spherical View";
         PaniniDistance = 1;
         VerticalCompression = 0;
-        OutputProjectionPreset = null;
     }
     public double MaximumOutputFov => OutputMode switch
     {
@@ -201,6 +224,7 @@ public sealed partial class VrOptions : ObservableObject
 
     public void Load(VrOptions source)
     {
+        IsLoading = true;
         Eye = source.Eye;
         Projection = source.Projection;
         WideView = source.WideView;
@@ -232,6 +256,9 @@ public sealed partial class VrOptions : ObservableObject
         MaskTop = source.MaskTop;
         MaskRight = source.MaskRight;
         MaskBottom = source.MaskBottom;
+        InputProjectionPreset = source.InputProjectionPreset;
+        OutputProjectionPreset = source.OutputProjectionPreset;
+        IsLoading = false;
     }
 }
 

@@ -148,10 +148,8 @@ public sealed partial class WorkspaceViewModel
 
     partial void OnSelectedOutputPresetChanged(OutputPreset? value)
     {
-        if (value?.ForType(CurrentOutput.Type) is null) return;
-        presetSelection.Outputs[CurrentOutput.Type] = value.Name;
-        presetSelectionChanged = true;
-        if (!restoringPresetSelection) ApplyOutputPreset();
+        if (!restoringPresetSelection && value?.ForType(CurrentOutput.Type) is not null)
+            ApplyOutputPreset();
     }
 
     private void RefreshOutputPresets(bool resetEditor = true)
@@ -190,6 +188,7 @@ public sealed partial class WorkspaceViewModel
         {
             await WritePresetsAsync(outputPresetPath, updated);
             outputPresets.Add(preset);
+            RememberOutputPreset(type, preset.Name);
             if (CurrentOutput.Type == type)
             {
                 UpdateOutputPresetList(preset);
@@ -257,6 +256,11 @@ public sealed partial class WorkspaceViewModel
             await WritePresetsAsync(outputPresetPath, updated.ToArray());
             outputPresets.RemoveAll(item => !item.BuiltIn);
             outputPresets.AddRange(updated);
+            if (presetSelection.Outputs.GetValueOrDefault(type) == preset.Name)
+            {
+                presetSelection.Outputs.Remove(type);
+                presetSelectionChanged = true;
+            }
             var selected = SelectedOutputPreset;
             var visible = OutputPresets;
             UpdateOutputPresetList(visible.Contains(selected) ? selected : visible.FirstOrDefault());
@@ -276,16 +280,28 @@ public sealed partial class WorkspaceViewModel
     private void ApplyOutputPreset()
     {
         var current = CurrentOutput;
-        if (SelectedOutputPreset?.ForType(current.Type) is not { } option) return;
-        var replacement = CopyOutput(option);
-        replacement.Enabled = current.Enabled;
-        current.PropertyChanged -= OutputChanged;
-        Settings.Outputs = Settings.Outputs.Select(item => ReferenceEquals(item, current) ? replacement : item).ToArray();
-        replacement.PropertyChanged += OutputChanged;
+        if (SelectedOutputPreset is not { } preset || preset.ForType(current.Type) is not { } option) return;
+        RememberOutputPreset(current.Type, preset.Name);
+        ReplaceOutputWithPreset(current, option);
         OnPropertyChanged(nameof(Settings));
         OnPropertyChanged(nameof(CurrentOutput));
         RefreshPlan();
         InvalidateThumbnailPreview();
         OutputPresetStatus = "Output preset loaded.";
+    }
+
+    private void RememberOutputPreset(string type, string name)
+    {
+        presetSelection.Outputs[type] = name;
+        presetSelectionChanged = true;
+    }
+
+    private void ReplaceOutputWithPreset(OutputOption current, OutputOption option)
+    {
+        var replacement = CopyOutput(option);
+        replacement.Enabled = current.Enabled;
+        current.PropertyChanged -= OutputChanged;
+        Settings.Outputs = Settings.Outputs.Select(item => ReferenceEquals(item, current) ? replacement : item).ToArray();
+        replacement.PropertyChanged += OutputChanged;
     }
 }

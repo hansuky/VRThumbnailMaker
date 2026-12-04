@@ -26,7 +26,8 @@ public sealed partial class WorkspaceViewModel
     private bool presetSelectionChanged;
     private bool restoringPresetSelection;
 
-    private sealed record PresetSelection(string? Vr, bool VrBuiltIn, Dictionary<string, string> Outputs);
+    private sealed record PresetSelection(string? Vr, bool VrBuiltIn, Dictionary<string, string> Outputs,
+        VrOptions? LastCorrection = null);
 
     public ObservableCollection<VrPreset> VrPresets { get; } = [];
     [ObservableProperty] private VrPreset? selectedVrPreset;
@@ -87,9 +88,21 @@ public sealed partial class WorkspaceViewModel
             AddLog("Error", "Presets", error.Message);
         }
 
-        SelectPresetWithoutApplying(() =>
-            SelectedVrPreset = VrPresets.FirstOrDefault(preset => preset.Name == presetSelection.Vr &&
-                preset.BuiltIn == presetSelection.VrBuiltIn) ?? VrPresets.FirstOrDefault());
+        var rememberedVr = VrPresets.FirstOrDefault(preset => preset.Name == presetSelection.Vr &&
+            preset.BuiltIn == presetSelection.VrBuiltIn);
+        SelectPresetWithoutApplying(() => SelectedVrPreset = rememberedVr ?? VrPresets.FirstOrDefault());
+        if ((presetSelection.LastCorrection ?? rememberedVr?.Options) is { } correction)
+        {
+            presetSelection = presetSelection with { LastCorrection = correction };
+            Correction.Load(correction);
+        }
+        foreach (var current in Settings.Outputs.ToArray())
+        {
+            var name = presetSelection.Outputs.GetValueOrDefault(current.Type);
+            var saved = outputPresets.FirstOrDefault(preset => preset.Name == name && preset.ForType(current.Type) is not null);
+            if (saved?.ForType(current.Type) is { } option)
+                ReplaceOutputWithPreset(current, option);
+        }
         RefreshOutputPresets(resetEditor: false);
         presetSelectionChanged = false;
     }
@@ -131,6 +144,8 @@ public sealed partial class WorkspaceViewModel
             await WritePresetsAsync(PresetPath, updated);
             VrPresets.Add(preset);
             SelectPresetWithoutApplying(() => SelectedVrPreset = preset);
+            presetSelection = presetSelection with { Vr = preset.Name, VrBuiltIn = false };
+            RememberCorrection();
             VrPresetName = "";
             PresetStatus = $"Saved · {name}";
         }
@@ -158,6 +173,7 @@ public sealed partial class WorkspaceViewModel
     {
         if (SelectedVrPreset is not { } preset) return;
         Correction.Load(preset.Options);
+        RememberCorrection();
         PresetStatus = $"Loaded · {preset.Name}";
     }
 
@@ -166,9 +182,15 @@ public sealed partial class WorkspaceViewModel
     partial void OnSelectedVrPresetChanged(VrPreset? value)
     {
         ApplyVrPresetCommand.NotifyCanExecuteChanged();
-        if (value is null) return;
+        if (value is null || restoringPresetSelection) return;
         presetSelection = presetSelection with { Vr = value.Name, VrBuiltIn = value.BuiltIn };
         presetSelectionChanged = true;
-        if (!restoringPresetSelection) ApplyVrPreset();
+        ApplyVrPreset();
+    }
+
+    private void RememberCorrection()
+    {
+        presetSelection = presetSelection with { LastCorrection = Correction.Copy() };
+        presetSelectionChanged = true;
     }
 }
