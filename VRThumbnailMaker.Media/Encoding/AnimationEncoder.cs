@@ -152,6 +152,7 @@ public static unsafe class AnimationEncoder
         private AVStream* stream;
         private SwsContext* converter;
         private readonly bool gif;
+        private readonly int initialStride;
         internal int PacketCount { get; private set; }
 
         internal Encoder(string name, int width, int height, int fps, bool gif, string mode, int quality, int bitrate, string speed)
@@ -211,7 +212,9 @@ public static unsafe class AnimationEncoder
                 frame->width = width;
                 frame->height = height;
                 frame->format = (int)codec->pix_fmt;
-                FfmpegRuntime.Check(ffmpeg.av_frame_get_buffer(frame, 32), "Allocate animation frame");
+                // Match the native alignment used when av_frame_make_writable replaces a retained frame.
+                FfmpegRuntime.Check(ffmpeg.av_frame_get_buffer(frame, 0), "Allocate animation frame");
+                initialStride = frame->linesize[0];
                 if (!gif)
                     converter = ffmpeg.sws_getContext(width, height, AVPixelFormat.AV_PIX_FMT_BGRA, width, height, codec->pix_fmt,
                         ffmpeg.SWS_BILINEAR, null, null, null);
@@ -248,7 +251,13 @@ public static unsafe class AnimationEncoder
 
         internal void Write(Core.Models.BgraFrame input, long pts, long duration, int colors, string dither)
         {
+            if (input.Width != frame->width || input.Height != frame->height ||
+                input.Pixels.Length != checked(input.Stride * input.Height))
+                throw new InvalidDataException("Frame dimensions or pixel data do not match the animation encoder.");
             FfmpegRuntime.Check(ffmpeg.av_frame_make_writable(frame), "Make animation frame writable");
+            // FFmpeg 7.1 GIF keeps its palette-remapping buffer across frames.
+            if (gif && (frame->linesize[0] != initialStride || initialStride < input.Width || frame->data[1] == null))
+                throw new InvalidDataException("The GIF palette frame layout changed during encoding.");
             if (gif) GifPalette.Map(input, frame, colors, dither == "Bayer");
             else
             {

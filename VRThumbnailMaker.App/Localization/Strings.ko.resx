@@ -508,4 +508,8 @@
   <data name="Inspect preview with wheel, drag to pan, double-click to fit." xml:space="preserve"><value>휠로 확대·축소하고 드래그로 이동합니다. 더블클릭하면 화면에 맞춥니다.</value></data>
   <data name="Play / Pause" xml:space="preserve"><value>재생 / 일시 정지</value></data>
   <data name="Preset name" xml:space="preserve"><value>프리셋 이름</value></data>
+  <data name="Source read {0:N2} MiB" xml:space="preserve"><value>원본 읽기 {0:N2} MiB</value></data>
+  <data name="Preview cache {0:N2} MiB" xml:space="preserve"><value>미리보기 캐시 {0:N2} MiB</value></data>
+  <data name="Stop preview" xml:space="preserve"><value>미리보기 중지</value></data>
+  <data name="Preview stopped" xml:space="preserve"><value>미리보기를 중지했습니다.</value></data>
 </root>

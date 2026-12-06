@@ -340,6 +340,7 @@ public sealed partial class WorkspaceViewModel
     internal async Task CloseMediaAsync()
     {
         closed = true;
+        snapshotRestore?.Cancel();
         thumbnailPreviewRequest?.Cancel();
         thumbnailExportRequest?.Cancel();
         outputTimer?.Stop();
@@ -352,6 +353,7 @@ public sealed partial class WorkspaceViewModel
         scanCancellation?.Cancel();
         libraryProbes.Cancel();
         await reader.DisposeAsync();
+        if (PlayOutputCommand.ExecutionTask is { } previewTask) await previewTask;
         await thumbnailGate.WaitAsync();
         thumbnailGate.Release();
         await renderGate.WaitAsync();

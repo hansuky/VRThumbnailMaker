@@ -122,6 +122,13 @@
                 <TextBlock Text="{loc:Loc Path=RenderStatus, Format='Renderer · {0}'}" Style="{StaticResource Muted}"/>
             </WrapPanel>
         </Border>
+        <DockPanel DockPanel.Dock="Bottom" Visibility="{Binding PreviewRunning, Converter={StaticResource VisibleIf}}" Margin="8,4">
+            <Button DockPanel.Dock="Right" Content="{loc:Loc Key='Stop preview'}" Command="{Binding StopPreviewCommand}"/>
+            <TextBlock DockPanel.Dock="Left" Text="{loc:Loc Key='Output Preview'}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <ProgressBar DockPanel.Dock="Left" Width="84" Height="6" Value="{Binding PreviewJobPercent, Mode=OneWay}" Margin="0,0,8,0"/>
+            <TextBlock DockPanel.Dock="Right" Text="{Binding PreviewJobStatus}" VerticalAlignment="Center" Margin="8,0"/>
+            <TextBlock Text="{Binding PreviewJobName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        </DockPanel>
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="LibraryColumn" Width="249" MinWidth="155"/>

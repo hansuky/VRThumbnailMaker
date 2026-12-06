@@ -11,6 +11,7 @@ internal sealed class PreviewSnapshot : IDisposable
     private readonly IReadOnlyList<TimeSpan> positions;
     public string Summary { get; set; } = "";
     public string Times { get; set; } = "";
+    public long ByteLength { get; }
     public int FrameIndex { get; set; }
 
     public PreviewSnapshot(ThumbnailPreview preview, CancellationToken token)
@@ -29,6 +30,7 @@ internal sealed class PreviewSnapshot : IDisposable
             }
             encoder.Save(file);
             file.Flush();
+            ByteLength = file.Length;
         }
         catch { file.Dispose(); throw; }
     }

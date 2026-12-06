@@ -97,16 +97,17 @@ public sealed class NativeMediaIntegrationTests(ITestOutputHelper output)
     }
 
     [Theory(Skip = "Set VRTM_TEST_FIXTURES and VRTM_FFMPEG_DIR.", SkipUnless = nameof(HasFixtures))]
-    [InlineData(AnimationFormat.Gif, "gif", "")]
+    [InlineData(AnimationFormat.Gif, "gif", "", 128)]
+    [InlineData(AnimationFormat.Gif, "gif", "", 159)]
     [InlineData(AnimationFormat.Mp4, "h264", "H.264")]
     [InlineData(AnimationFormat.Mp4, "hevc", "HEVC")]
     [InlineData(AnimationFormat.Mp4, "av1", "AV1")]
-    public async Task AnimationEncodingProducesSeekableVideo(AnimationFormat format, string expectedCodec, string codec)
+    public async Task AnimationEncodingProducesSeekableVideo(AnimationFormat format, string expectedCodec, string codec, int width = 128)
     {
         var token = TestContext.Current.CancellationToken;
         IReadOnlyList<string> names = format == AnimationFormat.Gif ? [] : AnimationEncoder.Probe(codec, gpu: false);
         if (format == AnimationFormat.Mp4 && names.Count == 0) Assert.Skip($"No working software encoder for {codec}.");
-        var options = new ThumbnailOptions(ThumbnailKind.Slideshow, 128, 128, 1, 1, 1, 0, 0, "#000000",
+        var options = new ThumbnailOptions(ThumbnailKind.Slideshow, width, 128, 1, 1, 1, 0, 0, "#000000",
             false, false, 90, true, 3, 200, 10, 1, 0, 0, format, codec);
         var plan = ThumbnailPlan.Create(options, TimeSpan.FromSeconds(3), preview: false);
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + "." + options.Extension);
@@ -114,13 +115,13 @@ public sealed class NativeMediaIntegrationTests(ITestOutputHelper output)
         {
             foreach (var color in new byte[] { 30, 100, 220 })
             {
-                var pixels = new byte[128 * 128 * 4];
+                var pixels = new byte[width * 128 * 4];
                 for (var index = 0; index < pixels.Length; index += 4)
                 {
                     pixels[index + 1] = color;
                     pixels[index + 3] = 255;
                 }
-                yield return new(new(128, 128, TimeSpan.Zero, pixels), 200);
+                yield return new(new(width, 128, TimeSpan.Zero, pixels), 200);
             }
         }
         try
@@ -143,11 +144,11 @@ public sealed class NativeMediaIntegrationTests(ITestOutputHelper output)
             using var video = await VideoSession.OpenAsync(path, DecodeBackend.Cpu, null, TimeSpan.FromSeconds(15), token);
             Assert.Equal(expectedCodec, video.Metadata.Video.Codec);
             Assert.Single(video.Metadata.Streams);
-            Assert.Equal(128, video.Metadata.Video.Width);
+            Assert.Equal(width, video.Metadata.Video.Width);
             Assert.Equal(128, video.Metadata.Video.Height);
             Assert.InRange(video.Metadata.Duration!.Value.TotalSeconds, .59, .61);
-            var early = await video.ExtractAsync(TimeSpan.Zero, FrameSeekMode.AtOrAfter, 128, 128, token);
-            var late = await video.ExtractAsync(TimeSpan.FromSeconds(.4), FrameSeekMode.AtOrAfter, 128, 128, token);
+            var early = await video.ExtractAsync(TimeSpan.Zero, FrameSeekMode.AtOrAfter, width, 128, token);
+            var late = await video.ExtractAsync(TimeSpan.FromSeconds(.4), FrameSeekMode.AtOrAfter, width, 128, token);
             Assert.True(late.Pixels[1] > early.Pixels[1] + 70);
         }
         finally { File.Delete(path); }

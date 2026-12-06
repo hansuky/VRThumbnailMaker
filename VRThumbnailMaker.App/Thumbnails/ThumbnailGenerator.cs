@@ -15,7 +15,7 @@ namespace VRThumbnailMaker.App.Thumbnails;
 
 internal sealed record ThumbnailDestination(ThumbnailOptions Options, string? Path, string? Collision = null, string? TemporaryPath = null);
 internal sealed record ThumbnailOutcome(string Path, string State, string? ResultPath = null, Exception? Failure = null, ThumbnailFile? File = null);
-internal sealed record ThumbnailProgress(double Percent, string Message, string? CompletedPath = null, bool IsOutputNotice = false);
+internal sealed record ThumbnailProgress(double Percent, string Message, string? CompletedPath = null, bool IsOutputNotice = false, long? ReadBytes = null);
 internal sealed record ThumbnailPreview(ThumbnailPlan Plan, IReadOnlyList<BitmapSource> Images, IReadOnlyList<TimeSpan> Positions);
 internal sealed record ThumbnailFile(string Path, long Bytes, TimeSpan WriteTime, string Encoder, string? Fallback);
 internal sealed record ThumbnailRun(ThumbnailPreview? Preview, IReadOnlyList<ThumbnailFile> Files, DecodeBackend? Backend, int Samples,
@@ -133,7 +133,7 @@ internal sealed class ThumbnailGenerator
                             previewBytes += frame.Pixels.Length;
                         }
                         if (spool.Count % 8 == 0 || spool.Count == unique.Length)
-                            progress.Report(new(65d * spool.Count / unique.Length, $"Extracting {spool.Count}/{unique.Length} frames · {backend}"));
+                            progress.Report(new(65d * spool.Count / unique.Length, $"Extracting {spool.Count}/{unique.Length} frames · {backend}", ReadBytes: preview ? video.BytesRead : null));
                     }, token).GetAwaiter().GetResult();
                 }
                 catch (Exception error) when (backend != DecodeBackend.Cpu && i + 1 < backends.Count && CanFallback(error))
@@ -152,6 +152,8 @@ internal sealed class ThumbnailGenerator
                     {
                         token.ThrowIfCancellationRequested();
                         images.Add(ThumbnailComposer.Compose(plan, canvas, metadata, spool.Read));
+                        if (images.Count % 8 == 0 || images.Count == plan.Frames.Count)
+                            progress.Report(new(65 + 30d * images.Count / plan.Frames.Count, "Composing preview", ReadBytes: video.BytesRead));
                         foreach (var cell in canvas.Cells) positions.Add(spool.Timestamp(cell.Sample));
                     }
                     return new(new(plan, images, positions.Distinct().Order().ToArray()), [], backend, missing.Length,

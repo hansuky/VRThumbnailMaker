@@ -16,6 +16,14 @@ public sealed partial class WorkspaceViewModel
     private readonly ThumbnailGenerator thumbnailGenerator = new();
     private readonly SemaphoreSlim thumbnailGate = new(1);
     private CancellationTokenSource? thumbnailPreviewRequest;
+    private CancellationTokenSource? snapshotRestore;
+    private (string Path, string Type)? activePreviewKey;
+    private bool ViewingActivePreview => Tab == 1 && activePreviewKey is { } key &&
+        SelectedMedia?.Path == key.Path && CurrentOutput.Type == key.Type;
+    [ObservableProperty] private bool previewRunning;
+    [ObservableProperty] private string previewJobName = "";
+    [ObservableProperty] private string previewJobStatus = "";
+    [ObservableProperty] private double previewJobPercent;
     private CancellationTokenSource? thumbnailExportRequest;
     private DispatcherTimer? outputTimer;
     private ThumbnailPreview? latestPreview;
@@ -43,7 +51,7 @@ public sealed partial class WorkspaceViewModel
         }
         else
         {
-            thumbnailPreviewRequest?.Cancel();
+            snapshotRestore?.Cancel();
             outputTimer?.Stop();
         }
     }
@@ -96,7 +104,20 @@ public sealed partial class WorkspaceViewModel
         var dispatcher = Application.Current.Dispatcher;
         var progress = new Progress<ThumbnailProgress>(value =>
         {
-            if (closed || token.IsCancellationRequested || (preview && OutputBusy)) return;
+            if (closed || token.IsCancellationRequested) return;
+            if (preview)
+            {
+                if (thumbnailPreviewRequest?.Token != token) return;
+                PreviewJobPercent = value.Percent;
+                if (value.ReadBytes is long bytes)
+                    PreviewJobStatus = Localization.UiLanguage.Format("Source read {0:N2} MiB", bytes / 1048576d);
+                if (ViewingActivePreview && !OutputBusy)
+                {
+                    OutputStatusText = PreviewJobStatus;
+                    OutputProgress = value.Percent;
+                }
+                return;
+            }
             if (!preview && value.CompletedPath is { } path && !GeneratedFiles.Contains(path))
             {
                 GeneratedFiles = [.. GeneratedFiles, path];
@@ -149,9 +170,14 @@ public sealed partial class WorkspaceViewModel
 
     private async void InvalidateThumbnailPreview()
     {
-        thumbnailPreviewRequest?.Cancel();
+        snapshotRestore?.Cancel();
         outputTimer?.Stop();
         if (Tab != 1 || closed) return;
+        if (ViewingActivePreview && !OutputBusy)
+        {
+            OutputStatusText = PreviewJobStatus;
+            OutputProgress = PreviewJobPercent;
+        }
         if (SelectedMedia is { } media && snapshots.TryGetValue((media.Path, CurrentOutput.Type), out var snapshot))
         {
             if (latestPreview is null || displayedSnapshot != snapshot)
@@ -160,7 +186,7 @@ public sealed partial class WorkspaceViewModel
                 latestPreview = null;
                 displayedSnapshot = null;
                 using var restore = new CancellationTokenSource();
-                thumbnailPreviewRequest = restore;
+                snapshotRestore = restore;
                 try
                 {
                     var loaded = await Task.Run(() => snapshot.Load(restore.Token), restore.Token);
@@ -176,11 +202,11 @@ public sealed partial class WorkspaceViewModel
                     if (!restore.IsCancellationRequested) OutputStatusText = error.Message;
                     return;
                 }
-                finally { if (thumbnailPreviewRequest == restore) thumbnailPreviewRequest = null; }
+                finally { if (snapshotRestore == restore) snapshotRestore = null; }
             }
             OutputSummary = snapshot.Summary;
             OutputTimes = snapshot.Times;
-            if (!OutputBusy) { OutputStatusText = "Last generated preview"; OutputProgress = 100; }
+            if (!OutputBusy && !ViewingActivePreview) { OutputStatusText = "Last generated preview"; OutputProgress = 100; }
             return;
         }
         displayedSnapshot = null;
@@ -191,6 +217,7 @@ public sealed partial class WorkspaceViewModel
         OutputSummary = SelectedMedia is { } selected
             ? $"{selected.Name} · {CurrentOutput.Width}×{CurrentOutput.Height}"
             : "Choose a video to preview.";
+        if (ViewingActivePreview) return;
         OutputStatusText = SelectedMedia is null ? "" : "Press Preview to load video frames.";
         OutputProgress = 0;
     }
@@ -201,11 +228,16 @@ public sealed partial class WorkspaceViewModel
     private async Task PlayOutputAsync()
     {
         if (SelectedMedia is not { } selected || OutputBusy || closed || Tab != 1) return;
-        thumbnailPreviewRequest?.Cancel();
+        snapshotRestore?.Cancel();
         outputTimer?.Stop();
         var key = (selected.Path, CurrentOutput.Type);
         using var request = new CancellationTokenSource();
         thumbnailPreviewRequest = request;
+        activePreviewKey = key;
+        PreviewJobPercent = 0;
+        PreviewJobName = selected.Name + " · " + Localization.UiLanguage.Text(CurrentOutput.Title);
+        PreviewJobStatus = Localization.UiLanguage.Text("Preparing preview…");
+        PreviewRunning = true;
         var token = request.Token;
         try
         {
@@ -214,41 +246,54 @@ public sealed partial class WorkspaceViewModel
             var correction = Correction.Copy();
             var run = await RunThumbnailsAsync(selected.Path, [new(GetThumbnailOptions(CurrentOutput), null)],
                 correction, true, "Skip", token);
-            if (token.IsCancellationRequested || closed || Tab != 1) return;
+            if (token.IsCancellationRequested || closed) return;
             var generated = run.Preview!;
             var snapshot = await Task.Run(() => new PreviewSnapshot(generated, token), token);
             if (token.IsCancellationRequested || closed) { snapshot.Dispose(); return; }
             if (snapshots.Remove(key, out var previous)) previous.Dispose();
-            snapshots[key] = displayedSnapshot = snapshot;
-            latestPreview = generated;
-            previewIndex = 0;
-            OutputImage = latestPreview.Images[0];
-            var plan = latestPreview.Plan;
+            var plan = generated.Plan;
             var seconds = plan.Frames.Sum(frame => (long)frame.DurationMilliseconds) / 1000d;
-            OutputSummary = $"{selected.Name} · {plan.Width}×{plan.Height} preview / {plan.Options.Width}×{plan.Options.Height} output" +
+            snapshot.Summary = $"{selected.Name} · {plan.Width}×{plan.Height} preview / {plan.Options.Width}×{plan.Options.Height} output" +
                 (seconds > 0 ? $" · {seconds:0.###} s · {plan.Frames.Count} frames" : "") +
                 $"\n{correction.Eye} · {correction.Projection} · FOV {correction.Fov:0.#}° · Yaw {correction.Yaw:0.#}° · Pitch {correction.Pitch:0.#}° · Roll {correction.Roll:0.#}°";
             if (plan.Options.Kind != ThumbnailKind.Sheet)
-                OutputSummary += "\n" + Localization.UiLanguage.Text("Preview before encoding. Open the generated file to check compression or palette.");
-            OutputTimes = string.Join("  ·  ", latestPreview.Positions.Take(20).Select(value => value.ToString(@"hh\:mm\:ss\.fff")));
-            if (latestPreview.Positions.Count > 20) OutputTimes += $"  … +{latestPreview.Positions.Count - 20}";
-            snapshot.Summary = OutputSummary;
-            snapshot.Times = OutputTimes;
-            OutputStatusText = $"Ready · {run.Backend} · {run.Samples} extracted, {run.Reused} reused";
-            OutputProgress = 100;
+                snapshot.Summary += "\n" + Localization.UiLanguage.Text("Preview before encoding. Open the generated file to check compression or palette.");
+            snapshot.Times = string.Join("  ·  ", generated.Positions.Take(20).Select(value => value.ToString(@"hh\:mm\:ss\.fff")));
+            if (generated.Positions.Count > 20) snapshot.Times += $"  … +{generated.Positions.Count - 20}";
+            snapshot.Summary += "\n" + Localization.UiLanguage.Format("Preview cache {0:N2} MiB", snapshot.ByteLength / 1048576d);
+            snapshots[key] = snapshot;
+            if (Tab != 1 || SelectedMedia?.Path != selected.Path || CurrentOutput.Type != key.Type) return;
+            snapshotRestore?.Cancel();
+            displayedSnapshot = snapshot;
+            latestPreview = generated;
+            previewIndex = 0;
+            OutputImage = generated.Images[0];
+            OutputSummary = snapshot.Summary;
+            OutputTimes = snapshot.Times;
+            if (!OutputBusy)
+            {
+                OutputStatusText = $"Ready · {run.Backend} · {run.Samples} extracted, {run.Reused} reused";
+                OutputProgress = 100;
+            }
             StartOutputPlayback();
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            if (!closed && !OutputBusy && SelectedMedia?.Path == key.Path && CurrentOutput.Type == key.Type)
+                OutputStatusText = "Preview stopped";
+        }
         catch (Exception error)
         {
             if (!token.IsCancellationRequested && !closed)
             {
-                OutputStatusText = error.Message;
+                if (!OutputBusy && SelectedMedia?.Path == key.Path && CurrentOutput.Type == key.Type) OutputStatusText = error.Message;
                 AddLog("Error", selected.Name, error.Message);
             }
         }
-        finally { if (ReferenceEquals(thumbnailPreviewRequest, request)) thumbnailPreviewRequest = null; }
+        finally { thumbnailPreviewRequest = null; activePreviewKey = null; PreviewRunning = false; }
     }
+
+    [RelayCommand] private void StopPreview() => thumbnailPreviewRequest?.Cancel();
 
     private void StartOutputPlayback()
     {
@@ -294,7 +339,6 @@ public sealed partial class WorkspaceViewModel
     private async Task GenerateThumbnailsAsync()
     {
         if (SelectedMedia is not { } selected || closed) return;
-        thumbnailPreviewRequest?.Cancel();
         outputTimer?.Stop();
         CancelPlayback();
         using var request = new CancellationTokenSource();
