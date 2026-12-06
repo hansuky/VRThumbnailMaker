@@ -35,7 +35,13 @@ public static class ProjectionGeometry
 
     public static (double Horizontal, double Vertical) SourceHalfAngles(ProjectionMapping? model)
     {
-        var input = model?.Input ?? InputProjection.Legacy;
+        var (horizontalLimit, verticalLimit) = SourceFovLimits(model?.Input ?? InputProjection.Legacy);
+        return (Math.Clamp(model?.SourceHorizontal ?? 180, 1, horizontalLimit) * DegreesToHalfRadians,
+            Math.Clamp(model?.SourceVertical ?? 180, 1, verticalLimit) * DegreesToHalfRadians);
+    }
+
+    public static (int Horizontal, int Vertical) SourceFovLimits(InputProjection input)
+    {
         var horizontalLimit = input switch
         {
             InputProjection.Rectilinear => 179,
@@ -50,8 +56,7 @@ public static class ProjectionGeometry
             InputProjection.Stereographic => 359,
             _ => 360
         };
-        return (Math.Clamp(model?.SourceHorizontal ?? 180, 1, horizontalLimit) * DegreesToHalfRadians,
-            Math.Clamp(model?.SourceVertical ?? 180, 1, verticalLimit) * DegreesToHalfRadians);
+        return (horizontalLimit, verticalLimit);
     }
 
     public static Vector3 OutputRay(VrTransform transform, float x, float y, double aspect)

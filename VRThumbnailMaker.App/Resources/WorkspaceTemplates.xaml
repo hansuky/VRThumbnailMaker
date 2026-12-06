@@ -43,8 +43,8 @@
             </DockPanel>
             <StackPanel>
                 <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers><DataTrigger Binding="{Binding InputMode}" Value="Legacy"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger><DataTrigger Binding="{Binding InputMode}" Value="Auto"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></StackPanel.Style>
-                            <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="126" Text="{loc:Loc Key='Source horizontal FOV'}"/><controls:CommitOnEnterTextBox Text="{Binding SourceHorizontal, StringFormat=F2, UpdateSourceTrigger=LostFocus}"/></DockPanel>
-            <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="126" Text="{loc:Loc Key='Source vertical FOV'}"/><controls:CommitOnEnterTextBox Text="{Binding SourceVertical, StringFormat=F2, UpdateSourceTrigger=LostFocus}"/></DockPanel>
+                            <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="126" Text="{loc:Loc Key='Source horizontal FOV'}"/><controls:RangeEditor Minimum="1" Maximum="{Binding MaximumSourceHorizontal}" Step="1" Value="{Binding SourceHorizontal}"/></DockPanel>
+            <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="126" Text="{loc:Loc Key='Source vertical FOV'}"/><controls:RangeEditor Minimum="1" Maximum="{Binding MaximumSourceVertical}" Step="1" Value="{Binding SourceVertical}"/></DockPanel>
             <StackPanel>
                 <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers>
                     <DataTrigger Binding="{Binding InputMode}" Value="Rectilinear"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
@@ -53,22 +53,22 @@
                     <DataTrigger Binding="{Binding InputMode}" Value="Cubemap"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                     <DataTrigger Binding="{Binding InputMode}" Value="Eac"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                 </Style.Triggers></Style></StackPanel.Style>
-            <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="126" Text="{loc:Loc Key='Lens center X (0–1)'}"/><controls:CommitOnEnterTextBox Text="{Binding LensCenterX, StringFormat=F2, UpdateSourceTrigger=LostFocus}"/></DockPanel>
-            <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="126" Text="{loc:Loc Key='Lens center Y (0–1)'}"/><controls:CommitOnEnterTextBox Text="{Binding LensCenterY, StringFormat=F2, UpdateSourceTrigger=LostFocus}"/></DockPanel>
-            <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="126" Text="{loc:Loc Key='Lens radius (0–1)'}"/><controls:CommitOnEnterTextBox Text="{Binding LensRadius, StringFormat=F2, UpdateSourceTrigger=LostFocus}"/></DockPanel>
+            <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="126" Text="{loc:Loc Key='Lens center X (0–1)'}"/><controls:RangeEditor Minimum="0" Maximum="1" Step="0.01" Value="{Binding LensCenterX}"/></DockPanel>
+            <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="126" Text="{loc:Loc Key='Lens center Y (0–1)'}"/><controls:RangeEditor Minimum="0" Maximum="1" Step="0.01" Value="{Binding LensCenterY}"/></DockPanel>
+            <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="126" Text="{loc:Loc Key='Lens radius (0–1)'}"/><controls:RangeEditor Minimum="0.01" Maximum="1" Step="0.01" Value="{Binding LensRadius}"/></DockPanel>
             <CheckBox Content="{loc:Loc Key='Calibrate right lens separately'}" IsChecked="{Binding UseRightLens}" Margin="0,0,0,5"/>
             <StackPanel IsEnabled="{Binding UseRightLens}">
-                <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="126" Text="{loc:Loc Key='Right center X'}"/><controls:CommitOnEnterTextBox Text="{Binding RightLensCenterX, StringFormat=F2, UpdateSourceTrigger=LostFocus}"/></DockPanel>
-                <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="126" Text="{loc:Loc Key='Right center Y'}"/><controls:CommitOnEnterTextBox Text="{Binding RightLensCenterY, StringFormat=F2, UpdateSourceTrigger=LostFocus}"/></DockPanel>
-                <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="126" Text="{loc:Loc Key='Right radius'}"/><controls:CommitOnEnterTextBox Text="{Binding RightLensRadius, StringFormat=F2, UpdateSourceTrigger=LostFocus}"/></DockPanel>
+                <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="126" Text="{loc:Loc Key='Right center X'}"/><controls:RangeEditor Minimum="0" Maximum="1" Step="0.01" Value="{Binding RightLensCenterX}"/></DockPanel>
+                <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="126" Text="{loc:Loc Key='Right center Y'}"/><controls:RangeEditor Minimum="0" Maximum="1" Step="0.01" Value="{Binding RightLensCenterY}"/></DockPanel>
+                <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="126" Text="{loc:Loc Key='Right radius'}"/><controls:RangeEditor Minimum="0.01" Maximum="1" Step="0.01" Value="{Binding RightLensRadius}"/></DockPanel>
             </StackPanel>
             </StackPanel>
             <Expander Header="{loc:Loc Key='Source mask (0–0.49)'}" Margin="0,0,0,5">
                 <UniformGrid Columns="2">
-                    <TextBlock Text="{loc:Loc Key='Left'}"/><controls:CommitOnEnterTextBox Text="{Binding MaskLeft, StringFormat=F2, UpdateSourceTrigger=LostFocus}"/>
-                    <TextBlock Text="{loc:Loc Key='Top'}"/><controls:CommitOnEnterTextBox Text="{Binding MaskTop, StringFormat=F2, UpdateSourceTrigger=LostFocus}"/>
-                    <TextBlock Text="{loc:Loc Key='Right'}"/><controls:CommitOnEnterTextBox Text="{Binding MaskRight, StringFormat=F2, UpdateSourceTrigger=LostFocus}"/>
-                    <TextBlock Text="{loc:Loc Key='Bottom'}"/><controls:CommitOnEnterTextBox Text="{Binding MaskBottom, StringFormat=F2, UpdateSourceTrigger=LostFocus}"/>
+                    <TextBlock Text="{loc:Loc Key='Left'}"/><controls:RangeEditor Minimum="0" Maximum="0.49" Step="0.01" Value="{Binding MaskLeft}"/>
+                    <TextBlock Text="{loc:Loc Key='Top'}"/><controls:RangeEditor Minimum="0" Maximum="0.49" Step="0.01" Value="{Binding MaskTop}"/>
+                    <TextBlock Text="{loc:Loc Key='Right'}"/><controls:RangeEditor Minimum="0" Maximum="0.49" Step="0.01" Value="{Binding MaskRight}"/>
+                    <TextBlock Text="{loc:Loc Key='Bottom'}"/><controls:RangeEditor Minimum="0" Maximum="0.49" Step="0.01" Value="{Binding MaskBottom}"/>
                 </UniformGrid>
             </Expander>
             </StackPanel>
@@ -87,11 +87,11 @@
             <StackPanel>
                 <StackPanel.Style><Style TargetType="StackPanel"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding OutputMode}" Value="Equirectangular"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></StackPanel.Style>
                 <CheckBox Content="{loc:Loc Key='Use source FOV'}" IsChecked="{Binding UseSourceFov}" Margin="0,0,0,5"/>
-                <DockPanel Margin="0,0,0,5" IsEnabled="{Binding AllowsManualFov}"><TextBlock DockPanel.Dock="Left" Width="126" Text="{loc:Loc Key='Vertical FOV (0 = Auto)'}"/><controls:CommitOnEnterTextBox Text="{Binding OutputVertical, StringFormat=F2, UpdateSourceTrigger=LostFocus}"/></DockPanel>
+                <DockPanel Margin="0,0,0,5" IsEnabled="{Binding AllowsManualFov}"><TextBlock DockPanel.Dock="Left" Width="126" Text="{loc:Loc Key='Vertical FOV (0 = Auto)'}"/><controls:RangeEditor Minimum="0" Maximum="180" Step="1" Value="{Binding OutputVertical}"/></DockPanel>
             </StackPanel>
             <StackPanel><StackPanel.Style><Style TargetType="StackPanel"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding OutputMode}" Value="Panini"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></StackPanel.Style>
-            <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="126" Text="{loc:Loc Key='Panini distance'}"/><controls:CommitOnEnterTextBox Text="{Binding PaniniDistance, StringFormat=F2, UpdateSourceTrigger=LostFocus}"/></DockPanel>
-            <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="126" Text="{loc:Loc Key='Vertical compression (0–1)'}"/><controls:CommitOnEnterTextBox Text="{Binding VerticalCompression, StringFormat=F2, UpdateSourceTrigger=LostFocus}"/></DockPanel>
+            <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="126" Text="{loc:Loc Key='Panini distance'}"/><controls:RangeEditor Minimum="0.5" Maximum="2" Step="0.01" Value="{Binding PaniniDistance}"/></DockPanel>
+            <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="126" Text="{loc:Loc Key='Vertical compression (0–1)'}"/><controls:RangeEditor Minimum="0" Maximum="1" Step="0.01" Value="{Binding VerticalCompression}"/></DockPanel>
             </StackPanel>
             <TextBlock Text="{loc:Loc Key='Eye selection'}" Style="{StaticResource Muted}"/>
             <ComboBox ItemsSource="{x:Static vm:VrOptions.Eyes}" SelectedItem="{Binding Eye}" Margin="0,5,0,13" ToolTip="{loc:Loc Key='Help.Eye'}" ToolTipService.ShowOnDisabled="True"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{loc:Loc}"/></DataTemplate></ComboBox.ItemTemplate></ComboBox>
@@ -101,22 +101,14 @@
             <ComboBox ItemsSource="{x:Static vm:VrOptions.Projections}" SelectedItem="{Binding Projection}" Margin="0,5,0,16" ToolTip="{loc:Loc Key='Help.Projection'}" ToolTipService.ShowOnDisabled="True"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{loc:Loc}"/></DataTemplate></ComboBox.ItemTemplate></ComboBox>
             </StackPanel>
             <StackPanel IsEnabled="{Binding AllowsOrientation}">
-            <Grid Margin="0,0,0,8" IsEnabled="{Binding AllowsManualFov}"><Grid.ColumnDefinitions><ColumnDefinition Width="52"/><ColumnDefinition/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions><TextBlock Text="FOV"/><Slider Grid.Column="1" Minimum="20" Maximum="{Binding MaximumOutputFov}" Value="{Binding Fov}" Margin="4,0" VerticalAlignment="Center" ToolTip="{loc:Loc Key='Help.Fov'}" ToolTipService.ShowOnDisabled="True"/><controls:CommitOnEnterTextBox Grid.Column="2" Text="{Binding Fov, StringFormat=F0, UpdateSourceTrigger=LostFocus}" ToolTip="{loc:Loc Key='Help.Fov'}" ToolTipService.ShowOnDisabled="True"/></Grid>
-            <Grid Margin="0,0,0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="52"/><ColumnDefinition/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions><TextBlock Text="{loc:Loc Key='Yaw'}"/><Slider Grid.Column="1" Minimum="-180" Maximum="180" Value="{Binding Yaw}" Margin="4,0" VerticalAlignment="Center" ToolTip="{loc:Loc Key='Help.Yaw'}" ToolTipService.ShowOnDisabled="True"/><controls:CommitOnEnterTextBox Grid.Column="2" Text="{Binding Yaw, StringFormat=F0, UpdateSourceTrigger=LostFocus}" ToolTip="{loc:Loc Key='Help.Yaw'}" ToolTipService.ShowOnDisabled="True"/></Grid>
-            <Grid Margin="0,0,0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="52"/><ColumnDefinition/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions><TextBlock Text="{loc:Loc Key='Pitch'}"/><Slider Grid.Column="1" Minimum="-90" Maximum="90" Value="{Binding Pitch}" Margin="4,0" VerticalAlignment="Center" ToolTip="{loc:Loc Key='Help.Pitch'}" ToolTipService.ShowOnDisabled="True"/><controls:CommitOnEnterTextBox Grid.Column="2" Text="{Binding Pitch, StringFormat=F0, UpdateSourceTrigger=LostFocus}" ToolTip="{loc:Loc Key='Help.Pitch'}" ToolTipService.ShowOnDisabled="True"/></Grid>
-            <Grid Margin="0,0,0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="52"/><ColumnDefinition/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions><TextBlock Text="{loc:Loc Key='Roll'}"/><Slider Grid.Column="1" Minimum="-180" Maximum="180" Value="{Binding Roll}" Margin="4,0" VerticalAlignment="Center" ToolTip="{loc:Loc Key='Help.Roll'}" ToolTipService.ShowOnDisabled="True"/><controls:CommitOnEnterTextBox Grid.Column="2" Text="{Binding Roll, StringFormat=F0, UpdateSourceTrigger=LostFocus}" ToolTip="{loc:Loc Key='Help.Roll'}" ToolTipService.ShowOnDisabled="True"/></Grid>
-            <Grid Margin="0,3,0,8" ToolTip="{loc:Loc Key='Help.CenterMagnification'}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition/>
-                    <ColumnDefinition Width="42"/>
-                </Grid.ColumnDefinitions>
-                <TextBlock Text="{loc:Loc Key='Center magnification'}"/>
-                <Slider Grid.Column="1" Minimum="100" Maximum="180" TickFrequency="5" IsSnapToTickEnabled="True"
-                        Value="{Binding CenterMagnification}" VerticalAlignment="Center" Margin="6,0"
-                        AutomationProperties.Name="{loc:Loc Key='Center magnification'}"/>
-                <TextBlock Grid.Column="2" Text="{Binding CenterMagnification, StringFormat={}{0:F0}%}" TextAlignment="Right"/>
-            </Grid>
+            <DockPanel Margin="0,0,0,8" IsEnabled="{Binding AllowsManualFov}"><TextBlock DockPanel.Dock="Left" Width="64" Text="FOV"/><controls:RangeEditor Minimum="20" Maximum="{Binding MaximumOutputFov}" Value="{Binding Fov}" ToolTip="{loc:Loc Key='Help.Fov'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
+            <DockPanel Margin="0,0,0,8"><TextBlock DockPanel.Dock="Left" Width="64" Text="{loc:Loc Key='Yaw'}"/><controls:RangeEditor Minimum="-180" Maximum="180" Value="{Binding Yaw}" ToolTip="{loc:Loc Key='Help.Yaw'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
+            <DockPanel Margin="0,0,0,8"><TextBlock DockPanel.Dock="Left" Width="64" Text="{loc:Loc Key='Pitch'}"/><controls:RangeEditor Minimum="-90" Maximum="90" Value="{Binding Pitch}" ToolTip="{loc:Loc Key='Help.Pitch'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
+            <DockPanel Margin="0,0,0,8"><TextBlock DockPanel.Dock="Left" Width="64" Text="{loc:Loc Key='Roll'}"/><controls:RangeEditor Minimum="-180" Maximum="180" Value="{Binding Roll}" ToolTip="{loc:Loc Key='Help.Roll'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
+            <DockPanel Margin="0,3,0,8" ToolTip="{loc:Loc Key='Help.CenterMagnification'}">
+                <TextBlock DockPanel.Dock="Left" Width="126" Text="{loc:Loc Key='Center magnification'}"/>
+                <controls:RangeEditor Minimum="100" Maximum="180" Step="5" Value="{Binding CenterMagnification}"/>
+            </DockPanel>
             <StackPanel Margin="0,3,0,8" ToolTip="{loc:Loc Key='Help.EdgeStretchCorrection'}" ToolTipService.ShowOnDisabled="True">
                 <StackPanel.Style>
                     <Style TargetType="StackPanel">
@@ -134,13 +126,7 @@
                         <DataTemplate><TextBlock Text="{loc:Loc}"/></DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
-                <DockPanel>
-                    <TextBlock DockPanel.Dock="Right" Width="42" TextAlignment="Right"
-                               Text="{Binding EdgeStretchCorrection, StringFormat={}{0:F0}%}"/>
-                    <Slider Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True"
-                            Value="{Binding EdgeStretchCorrection}" VerticalAlignment="Center" Margin="0,0,6,0"
-                            AutomationProperties.Name="{loc:Loc Key='Edge stretch correction'}"/>
-                </DockPanel>
+                <controls:RangeEditor Minimum="0" Maximum="100" Step="5" Value="{Binding EdgeStretchCorrection}"/>
             </StackPanel>
             </StackPanel>
         </StackPanel>
@@ -203,32 +189,33 @@
             <StackPanel Visibility="{Binding IsMp4, Converter={StaticResource VisibleIf}}">
                 <DockPanel Margin="0,0,0,5" Visibility="{Binding IsQuality, Converter={StaticResource VisibleIf}}">
                     <TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Video quality (0–51)'}"/>
-                    <TextBox Text="{Binding VideoQuality, UpdateSourceTrigger=PropertyChanged}"/>
+                    <controls:RangeEditor Minimum="0" Maximum="51" Step="1" Value="{Binding VideoQuality}"/>
                 </DockPanel>
                 <DockPanel Margin="0,0,0,5" Visibility="{Binding IsBitrate, Converter={StaticResource VisibleIf}}">
                     <TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Bitrate (kbps)'}"/>
-                    <TextBox Text="{Binding Bitrate, UpdateSourceTrigger=PropertyChanged}"/>
+                    <controls:RangeEditor Minimum="100" Maximum="100000" Step="1" Value="{Binding Bitrate}"/>
                 </DockPanel>
             </StackPanel>
-            <DockPanel Margin="0,0,0,5" Visibility="{Binding IsGrid, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Columns'}"/><TextBox Text="{Binding Cols, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.Cols'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
-            <DockPanel Margin="0,0,0,5" Visibility="{Binding IsGrid, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Rows'}"/><TextBox Text="{Binding Rows, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.Rows'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
-            <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Width (px)'}"/><TextBox Text="{Binding Width, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.Width'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
-            <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Height (px)'}"/><TextBox Text="{Binding Height, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.Height'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
+            <DockPanel Margin="0,0,0,5" Visibility="{Binding IsGrid, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Columns'}"/><controls:RangeEditor Minimum="1" Maximum="4096" Step="1" Value="{Binding Cols}" ToolTip="{loc:Loc Key='Help.Cols'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
+            <DockPanel Margin="0,0,0,5" Visibility="{Binding IsGrid, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Rows'}"/><controls:RangeEditor Minimum="1" Maximum="4096" Step="1" Value="{Binding Rows}" ToolTip="{loc:Loc Key='Help.Rows'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
+            <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Width (px)'}"/><controls:RangeEditor Minimum="32" Maximum="8192" Step="1" Value="{Binding Width}" ToolTip="{loc:Loc Key='Help.Width'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
+            <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Height (px)'}"/><controls:RangeEditor Minimum="32" Maximum="8192" Step="1" Value="{Binding Height}" ToolTip="{loc:Loc Key='Help.Height'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
             <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Cell aspect'}"/><TextBox Text="{Binding Aspect, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.Aspect'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
-            <DockPanel Margin="0,0,0,5" Visibility="{Binding IsGrid, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Gap (px)'}"/><TextBox Text="{Binding Gap, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.Gap'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
-            <DockPanel Margin="0,0,0,5" Visibility="{Binding IsGrid, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Margin (px)'}"/><TextBox Text="{Binding Margin, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.Margin'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
+            <DockPanel Margin="0,0,0,5" Visibility="{Binding IsGrid, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Gap (px)'}"/><controls:RangeEditor Minimum="0" Maximum="4096" Step="1" Value="{Binding Gap}" ToolTip="{loc:Loc Key='Help.Gap'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
+            <DockPanel Margin="0,0,0,5" Visibility="{Binding IsGrid, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Margin (px)'}"/><controls:RangeEditor Minimum="0" Maximum="4096" Step="1" Value="{Binding Margin}" ToolTip="{loc:Loc Key='Help.Margin'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
             <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Trim start (s)'}"/><TextBox Text="{Binding ExcludeStart, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.ExcludeStart'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
             <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Trim end (s)'}"/><TextBox Text="{Binding ExcludeEnd, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.ExcludeEnd'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
+            <TextBlock Text="{loc:Loc Key='Output range constraints'}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6"/>
             <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Background'}"/><TextBox Text="{Binding Background, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.Background'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
-            <DockPanel Margin="0,0,0,5" Visibility="{Binding ShowImageQuality, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Quality (%)'}"/><TextBox Text="{Binding Quality, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.Quality'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
+            <DockPanel Margin="0,0,0,5" Visibility="{Binding ShowImageQuality, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Quality (%)'}"/><controls:RangeEditor Minimum="0" Maximum="100" Step="1" Value="{Binding Quality}" ToolTip="{loc:Loc Key='Help.Quality'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
             <CheckBox Content="{loc:Loc Key='Show timestamps'}" IsChecked="{Binding Timestamps}" ToolTip="{loc:Loc Key='Help.ShowTimestamps'}" ToolTipService.ShowOnDisabled="True"/>
             <CheckBox Content="{loc:Loc Key='Show video info'}" IsChecked="{Binding VideoInfo}" ToolTip="{loc:Loc Key='Help.ShowVideoInfo'}" ToolTipService.ShowOnDisabled="True"/>
-            <DockPanel Margin="0,0,0,5" Visibility="{Binding ShowFps, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="FPS"/><TextBox Text="{Binding Fps, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.Fps'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
-            <DockPanel Margin="0,0,0,5" Visibility="{Binding IsSlideshow, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Scene duration (ms)'}"/><TextBox Text="{Binding SceneMilliseconds, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.SceneMilliseconds'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
-            <DockPanel Margin="0,0,0,5" Visibility="{Binding IsSlideshow, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Scene count'}"/><TextBox Text="{Binding SceneCount, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.SceneCount'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
-            <DockPanel Margin="0,0,0,5" Visibility="{Binding IsClip, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Clip count'}"/><TextBox Text="{Binding ClipCount, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.ClipCount'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
-            <DockPanel Margin="0,0,0,5" Visibility="{Binding IsClip, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Clip length (s)'}"/><TextBox Text="{Binding ClipSeconds, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.ClipSeconds'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
-            <DockPanel Margin="0,0,0,5" Visibility="{Binding IsGridAnimation, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Motion length (s)'}"/><TextBox Text="{Binding MotionSeconds, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.MotionSeconds'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
+            <DockPanel Margin="0,0,0,5" Visibility="{Binding ShowFps, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="FPS"/><controls:RangeEditor Minimum="1" Maximum="60" Step="1" Value="{Binding Fps}" ToolTip="{loc:Loc Key='Help.Fps'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
+            <DockPanel Margin="0,0,0,5" Visibility="{Binding IsSlideshow, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Scene duration (ms)'}"/><controls:RangeEditor Minimum="1" Maximum="600000" Step="1" Value="{Binding SceneMilliseconds}" ToolTip="{loc:Loc Key='Help.SceneMilliseconds'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
+            <DockPanel Margin="0,0,0,5" Visibility="{Binding IsSlideshow, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Scene count'}"/><controls:RangeEditor Minimum="1" Maximum="4096" Step="1" Value="{Binding SceneCount}" ToolTip="{loc:Loc Key='Help.SceneCount'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
+            <DockPanel Margin="0,0,0,5" Visibility="{Binding IsClip, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Clip count'}"/><controls:RangeEditor Minimum="1" Maximum="4096" Step="1" Value="{Binding ClipCount}" ToolTip="{loc:Loc Key='Help.ClipCount'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
+            <DockPanel Margin="0,0,0,5" Visibility="{Binding IsClip, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Clip length (s)'}"/><controls:RangeEditor Minimum="0.001" Maximum="120" Step="0.1" Value="{Binding ClipSeconds}" ToolTip="{loc:Loc Key='Help.ClipSeconds'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
+            <DockPanel Margin="0,0,0,5" Visibility="{Binding IsGridAnimation, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Motion length (s)'}"/><controls:RangeEditor Minimum="0.001" Maximum="120" Step="0.1" Value="{Binding MotionSeconds}" ToolTip="{loc:Loc Key='Help.MotionSeconds'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
             <CheckBox Content="{loc:Loc Key='Loop animation'}" IsChecked="{Binding Loop}" Visibility="{Binding ShowLoop, Converter={StaticResource VisibleIf}}" ToolTip="{loc:Loc Key='Help.LoopAnimation'}" ToolTipService.ShowOnDisabled="True"/>
         </StackPanel>
     </DataTemplate>

@@ -483,4 +483,5 @@
   <data name="Help.OutputPreview" xml:space="preserve"><value>현재 설정으로 영상 프레임을 불러옵니다. 애니메이션 미리보기는 준비되면 재생됩니다.</value></data>
   <data name="Projection guides" xml:space="preserve"><value>투영 안내선</value></data>
   <data name="Help.ProjectionGuides" xml:space="preserve"><value>원본과 보정 화면에 서로 대응하는 중심점과 가로·세로 안내선을 표시합니다.</value></data>
+  <data name="Output range constraints" xml:space="preserve"><value>행 × 열은 최대 4,096셀입니다. 간격과 여백은 셀이 출력 안에 들어오는 범위에서 설정하세요. 출력은 최대 3,400만 픽셀이며 MP4의 너비와 높이는 짝수여야 합니다. 앞뒤 제외 시간의 합은 영상 길이보다 짧아야 합니다.</value></data>
 </root>

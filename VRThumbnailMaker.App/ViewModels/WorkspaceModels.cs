@@ -96,7 +96,12 @@ public sealed partial class VrOptions : ObservableObject
     [ObservableProperty] private double pitch;
     [ObservableProperty] private double roll;
     [ObservableProperty] private string stereoLayout = "Auto";
-    [ObservableProperty] private string inputMode = "Legacy";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MaximumSourceHorizontal), nameof(MaximumSourceVertical))]
+    private string inputMode = "Legacy";
+    private InputProjection SelectedInputProjection => Enum.TryParse<InputProjection>(InputMode, out var input) ? input : InputProjection.Legacy;
+    public int MaximumSourceHorizontal => ProjectionGeometry.SourceFovLimits(SelectedInputProjection).Horizontal;
+    public int MaximumSourceVertical => ProjectionGeometry.SourceFovLimits(SelectedInputProjection).Vertical;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(MaximumOutputFov))]
     [NotifyPropertyChangedFor(nameof(UsesLegacyOutput))]

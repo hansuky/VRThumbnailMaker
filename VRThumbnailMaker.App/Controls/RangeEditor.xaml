@@ -1,0 +1,17 @@
+<UserControl x:Class="VRThumbnailMaker.App.Controls.RangeEditor" x:Name="Editor" HorizontalContentAlignment="Stretch"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="62"/></Grid.ColumnDefinitions>
+        <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <Slider Minimum="{Binding Minimum, ElementName=Editor}" Maximum="{Binding Maximum, ElementName=Editor}"
+                Value="{Binding Value, ElementName=Editor, Mode=TwoWay}" TickFrequency="{Binding Step, ElementName=Editor}"
+                IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" VerticalAlignment="Center" Margin="0,0,6,0"/>
+        <TextBox Grid.Column="1" x:Name="Number" Text="{Binding Value, ElementName=Editor, Mode=OneWay, StringFormat={}{0:0.###}}"
+                 KeyDown="CommitOnEnter" LostKeyboardFocus="CommitOnBlur"/>
+        <DockPanel Grid.Row="1" Margin="0,0,6,0" TextBlock.FontSize="10">
+            <TextBlock DockPanel.Dock="Right" Text="{Binding Maximum, ElementName=Editor, StringFormat={}{0:0.###}}"/>
+            <TextBlock Text="{Binding Minimum, ElementName=Editor, StringFormat={}{0:0.###}}"/>
+        </DockPanel>
+    </Grid>
+</UserControl>

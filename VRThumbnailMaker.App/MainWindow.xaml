@@ -210,7 +210,7 @@
                             <Button Content="↑" Command="{Binding MoveQueueCommand}" CommandParameter="up" ToolTip="{loc:Loc Key='Help.MoveQueueUp'}"/>
                             <Button Content="↓" Command="{Binding MoveQueueCommand}" CommandParameter="down" ToolTip="{loc:Loc Key='Help.MoveQueueDown'}"/>
                             <TextBlock Text="{loc:Loc Key='Concurrent jobs'}" Margin="7,0"/>
-                            <TextBox Width="44" Margin="0,0,6,0" AutomationProperties.Name="{loc:Loc Key='Concurrent jobs'}" Text="{Binding Settings.Concurrency, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.Settings.Concurrency'}" ToolTipService.ShowOnDisabled="True"/>
+                            <c:RangeEditor Width="140" Margin="0,0,6,0" AutomationProperties.Name="{loc:Loc Key='Concurrent jobs'}" Minimum="1" Maximum="8" Value="{Binding Settings.Concurrency}" ToolTip="{loc:Loc Key='Help.Settings.Concurrency'}" ToolTipService.ShowOnDisabled="True"/>
                         </WrapPanel>
                                                 <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                             <WrapPanel>
