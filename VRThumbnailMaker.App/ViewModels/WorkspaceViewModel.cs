@@ -73,6 +73,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
         if (outputPresetFile is not null)
         {
             outputPresetPath = outputPresetFile;
+            vrPresetPath = Path.Combine(Path.GetDirectoryName(outputPresetFile)!, "vr-presets.json");
             presetSelectionPath = Path.Combine(Path.GetDirectoryName(outputPresetFile)!, "preset-selection.json");
         }
         if (storage is not null) queueStore = storage;

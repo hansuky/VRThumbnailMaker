@@ -20,6 +20,8 @@ public sealed partial class PreviewSurface : FrameworkElement
     public static readonly DependencyProperty FrameProperty = DependencyProperty.Register(nameof(Frame), typeof(ImageSource),
         typeof(PreviewSurface), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
     private Point? dragStart;
+    private double inspectionZoom = 1;
+    private Vector inspectionPan;
 
     public OutputOption? Output { get => (OutputOption?)GetValue(OutputProperty); set => SetValue(OutputProperty, value); }
     public bool Sample { get => (bool)GetValue(SampleProperty); set => SetValue(SampleProperty, value); }
@@ -47,6 +49,13 @@ public sealed partial class PreviewSurface : FrameworkElement
         if (Frame is { } actual)
         {
             var region = FrameRegion(actual);
+            if (Output is not null)
+            {
+                drawing.PushClip(new RectangleGeometry(bounds));
+                drawing.DrawImage(actual, InspectionRegion(region));
+                drawing.Pop();
+                return;
+            }
             drawing.DrawImage(actual, region);
             DrawViewport(drawing, region);
         }
@@ -100,10 +109,7 @@ public sealed partial class PreviewSurface : FrameworkElement
         if (cellWidth <= 0 || cellHeight <= 0) return;
         var cellFill = Brush("#222D39");
         var cellBorder = new Pen(Brush("#526579"), 1);
-        var aspectParts = output.Aspect?.Split(':');
-        var cellAspect = aspectParts is { Length: 2 } &&
-            double.TryParse(aspectParts[0], out var aspectWidth) && double.TryParse(aspectParts[1], out var aspectHeight) &&
-            aspectWidth > 0 && aspectHeight > 0 && double.IsFinite(aspectWidth / aspectHeight) ? aspectWidth / aspectHeight : 0;
+        var cellAspect = OutputOption.TryGetAspect(output.Aspect, out var ratio) ? ratio : 0;
         for (var row = 0; row < rows; row++)
         {
             for (var column = 0; column < columns; column++)
@@ -171,6 +177,22 @@ public sealed partial class PreviewSurface : FrameworkElement
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
+        if (Output is not null && Frame is not null)
+        {
+            if (e.ClickCount == 2)
+            {
+                inspectionZoom = 1;
+                inspectionPan = default;
+                InvalidateVisual();
+            }
+            else
+            {
+                dragStart = e.GetPosition(this);
+                CaptureMouse();
+            }
+            e.Handled = true;
+            return;
+        }
         if (Correction is null) return;
         var point = e.GetPosition(this);
         if (!IsCorrectedView && Viewport is not null && !BeginViewportResize(point) && !MoveViewport(point, clamp: false)) return;
@@ -181,6 +203,14 @@ public sealed partial class PreviewSurface : FrameworkElement
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
+        if (Output is not null && IsMouseCaptured && dragStart is { } start)
+        {
+            var position = e.GetPosition(this);
+            inspectionPan += position - start;
+            dragStart = position;
+            InvalidateVisual();
+            return;
+        }
         if (dragStart is not { } previous || Correction is not { } correction || !IsMouseCaptured) return;
         var current = e.GetPosition(this);
         if (!IsCorrectedView && Viewport is not null)
@@ -207,8 +237,32 @@ public sealed partial class PreviewSurface : FrameworkElement
 
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
+        if (Output is not null && Frame is { } image)
+        {
+            var fit = FrameRegion(image);
+            var old = InspectionRegion(fit);
+            var next = Math.Clamp(inspectionZoom * Math.Pow(1.25, e.Delta / 120d), 1, 16);
+            var cursor = e.GetPosition(this);
+            var factor = next / inspectionZoom;
+            inspectionZoom = next;
+            inspectionPan = new Vector(cursor.X + (old.X - cursor.X) * factor + old.Width * factor / 2 - ActualWidth / 2,
+                cursor.Y + (old.Y - cursor.Y) * factor + old.Height * factor / 2 - ActualHeight / 2);
+            InvalidateVisual();
+            e.Handled = true;
+            return;
+        }
         if (Correction is not { AllowsManualFov: true } correction) return;
         correction.Fov = Math.Clamp(correction.Fov - Math.Sign(e.Delta) * 4, 20, correction.MaximumOutputFov);
         e.Handled = true;
+    }
+
+    private Rect InspectionRegion(Rect fit)
+    {
+        var width = fit.Width * inspectionZoom;
+        var height = fit.Height * inspectionZoom;
+        var dx = Math.Max(0, (width - ActualWidth) / 2);
+        var dy = Math.Max(0, (height - ActualHeight) / 2);
+        inspectionPan = new Vector(Math.Clamp(inspectionPan.X, -dx, dx), Math.Clamp(inspectionPan.Y, -dy, dy));
+        return new Rect((ActualWidth - width) / 2 + inspectionPan.X, (ActualHeight - height) / 2 + inspectionPan.Y, width, height);
     }
 }

@@ -74,6 +74,53 @@ public partial class MainWindow : Window
                 _ = workspace.LoadLibraryItemAsync(item);
     }
 
+    private void OpenPresetMenu(object sender, RoutedEventArgs e)
+    {
+        var button = (Button)sender;
+        button.ContextMenu.PlacementTarget = button;
+        button.ContextMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        button.ContextMenu.IsOpen = true;
+    }
+
+    private void PresetMenuOpened(object sender, RoutedEventArgs e)
+    {
+        foreach (var item in ((ContextMenu)sender).Items.OfType<MenuItem>())
+            if (item.Tag is System.Windows.Input.ICommand command)
+                item.IsEnabled = command.CanExecute(null);
+    }
+
+    private void EnterPresetName(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { Tag: System.Windows.Input.ICommand command } item || !command.CanExecute(null)) return;
+        bool vr = command == workspace.SaveVrPresetCommand || command == workspace.RenameVrPresetCommand;
+        bool rename = command == workspace.RenameVrPresetCommand || command == workspace.RenameOutputPresetCommand;
+        var title = item.Header.ToString() ?? "";
+        var dialog = new Window
+        {
+            Owner = this, Title = title, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            SizeToContent = SizeToContent.Height, Width = 320, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false
+        };
+        var panel = new StackPanel { Margin = new Thickness(16) };
+        var name = new TextBox { MaxLength = 80, Text = rename ? (vr ? workspace.SelectedVrPreset?.Name : workspace.SelectedOutputPreset?.Name) ?? "" : "" };
+        var label = new Label { Content = UiLanguage.Text("Preset name"), Target = name, Foreground = (System.Windows.Media.Brush)FindResource("TextBrush") };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0,12,0,0) };
+        var cancel = new Button { Content = UiLanguage.Text("Cancel"), IsCancel = true };
+        var accept = new Button { Content = title, IsDefault = true, IsEnabled = name.Text.Trim().Length > 0 };
+        name.TextChanged += (_, _) => accept.IsEnabled = !string.IsNullOrWhiteSpace(name.Text);
+        accept.Click += (_, _) => dialog.DialogResult = true;
+        actions.Children.Add(cancel);
+        actions.Children.Add(accept);
+        panel.Children.Add(label);
+        panel.Children.Add(name);
+        panel.Children.Add(actions);
+        dialog.Content = panel;
+        dialog.ContentRendered += (_, _) => { name.Focus(); name.SelectAll(); };
+        if (dialog.ShowDialog() != true || !command.CanExecute(null)) return;
+        if (vr) workspace.VrPresetName = name.Text.Trim();
+        else workspace.OutputPresetName = name.Text.Trim();
+        command.Execute(null);
+    }
+
     private void OpenSettings(object sender, RoutedEventArgs e) => ShowSettings();
 
     public System.Windows.Input.ICommand OpenStorageSettingsCommand =>

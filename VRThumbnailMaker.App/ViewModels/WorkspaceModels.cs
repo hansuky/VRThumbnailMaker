@@ -223,7 +223,7 @@ public sealed partial class VrOptions : ObservableObject
     public static string[] EdgeModes { get; } = ["Horizontal", "Radial"];
     [ObservableProperty] private string previewAspect = "16:9";
 
-    public static string[] PreviewAspects { get; } = ["16:9", "4:3", "1:1", "9:16", "21:9"];
+    public static string[] PreviewAspects { get; } = ["16:9", "4:3", "3:4", "1:1", "9:16", "21:9"];
 
     public VrOptions Copy() { var copy = new VrOptions(); copy.Load(this); return copy; }
 

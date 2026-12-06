@@ -5,6 +5,72 @@
         xmlns:c="clr-namespace:VRThumbnailMaker.App.Controls"
         Title="VR Thumbnail Maker" Width="1420" Height="850" MinWidth="920" MinHeight="620"
         WindowStartupLocation="CenterScreen" Icon="Assets/App.ico">
+    <Window.Resources>
+<DataTemplate x:Key="PresetInspector0"><StackPanel Margin="11"><TextBlock Text="{loc:Loc Key='VR Correction'}" Style="{StaticResource Heading}"/>
+                                    <TextBlock Text="{loc:Loc Key='VR Presets'}" Style="{StaticResource Heading}"/>
+                                    <ComboBox ItemsSource="{Binding VrPresets}" SelectedItem="{Binding SelectedVrPreset}"
+                                              ItemTemplate="{StaticResource PresetItem}" Margin="0,0,0,6"
+                                              AutomationProperties.Name="{loc:Loc Key='Saved VR preset'}"/>
+                                    <Button Content="{loc:Loc Key='Manage presets…'}" Click="OpenPresetMenu" HorizontalAlignment="Left" Margin="0,0,0,4">
+                                        <Button.ContextMenu>
+                                            <ContextMenu Opened="PresetMenuOpened" Style="{StaticResource PresetMenu}" ItemContainerStyle="{StaticResource PresetMenuAction}"
+                                                         DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                                <MenuItem Header="{loc:Loc Key='Save as new'}" Tag="{Binding SaveVrPresetCommand}" Click="EnterPresetName"/>
+                                                <MenuItem Header="{loc:Loc Key='Rename'}" Tag="{Binding RenameVrPresetCommand}" Click="EnterPresetName"/>
+                                                <MenuItem Header="{loc:Loc Key='Update preset'}" Command="{Binding UpdateVrPresetCommand}"/>
+                                                <MenuItem Header="{loc:Loc Key='Reapply'}" Command="{Binding ApplyVrPresetCommand}"/>
+                                                <MenuItem Header="{loc:Loc Key='Delete'}" Command="{Binding DeleteVrPresetCommand}"/>
+                                            </ContextMenu>
+                                        </Button.ContextMenu>
+                                    </Button>
+                                    <TextBlock Text="{loc:Loc Path=PresetStatus}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                    <Separator Margin="0,4,0,8"/>
+                                    <TextBlock Text="{loc:Loc Path=VideoProcessingStatus}" Style="{StaticResource Muted}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding MediaDetails}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                    <ContentControl Content="{Binding Correction}" ContentTemplate="{StaticResource VrFields}" Margin="0,13,0,3"/>
+                                    <CheckBox Content="{loc:Loc Key='Projection guides'}" IsChecked="{Binding ShowProjectionGuides}"
+                                              ToolTip="{loc:Loc Key='Help.ProjectionGuides'}" Margin="0,0,0,6"/>
+                                    <ComboBox ItemsSource="{Binding PreviewAspects}" SelectedItem="{Binding Correction.PreviewAspect}"
+                                              AutomationProperties.Name="{loc:Loc Key='VR preview aspect ratio'}" Margin="0,0,0,6" ToolTip="{loc:Loc Key='Help.Correction.PreviewAspect'}" ToolTipService.ShowOnDisabled="True"/>
+                                    <CheckBox Content="{loc:Loc Key='Wide View'}" IsChecked="{Binding Correction.WideView}"
+                                              IsEnabled="{Binding Correction.UsesLegacyOutput}"
+                                              ToolTip="{loc:Loc Key='Choose a VR projection to widen the horizontal view while compressing the edges.'}"/>
+                                    <TextBlock Text="{loc:Loc Key='Choose a VR projection. Click or drag on Source to aim, or drag the square handle to resize. Scroll to change FOV.'}" Style="{StaticResource Muted}" TextWrapping="Wrap"/>
+                                    <Button Content="{loc:Loc Key='Reset'}" Command="{Binding ResetVrCommand}" Margin="0,9,0,13" ToolTip="{loc:Loc Key='Help.Reset'}" ToolTipService.ShowOnDisabled="True"/>
+                                    <TextBlock Text="{loc:Loc Key='Apply Settings'}" Style="{StaticResource Heading}"/>
+                                    <ComboBox ItemsSource="{Binding Scopes}" SelectedItem="{Binding Scope}" Margin="0,0,0,7" ToolTip="{loc:Loc Key='Help.Scope'}" ToolTipService.ShowOnDisabled="True"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{loc:Loc}"/></DataTemplate></ComboBox.ItemTemplate></ComboBox>
+                                    <Button Content="{loc:Loc Key='Apply to Scope'}" Style="{StaticResource Primary}" Command="{Binding ApplyVrCommand}" CommandParameter="{Binding Selection}" Margin="0" ToolTip="{loc:Loc Key='Help.ApplyToScope'}" ToolTipService.ShowOnDisabled="True"/></StackPanel></DataTemplate>
+<DataTemplate x:Key="PresetInspector1"><StackPanel Margin="11"><TextBlock Text="{loc:Loc Key='Output Settings'}" Style="{StaticResource Heading}"/>
+                                    <TextBlock Text="{loc:Loc Key='Output Presets'}" Style="{StaticResource Heading}"/>
+                                    <ComboBox ItemsSource="{Binding OutputPresets}" SelectedItem="{Binding SelectedOutputPreset}"
+                                              ItemTemplate="{StaticResource PresetItem}" Margin="0,0,0,6"
+                                              AutomationProperties.Name="{loc:Loc Key='Output Presets'}"/>
+                                    <Button Content="{loc:Loc Key='Manage presets…'}" Click="OpenPresetMenu" HorizontalAlignment="Left" Margin="0,0,0,4">
+                                        <Button.ContextMenu>
+                                            <ContextMenu Opened="PresetMenuOpened" Style="{StaticResource PresetMenu}" ItemContainerStyle="{StaticResource PresetMenuAction}"
+                                                         DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                                <MenuItem Header="{loc:Loc Key='Save as new'}" Tag="{Binding SaveOutputPresetCommand}" Click="EnterPresetName"/>
+                                                <MenuItem Header="{loc:Loc Key='Rename'}" Tag="{Binding RenameOutputPresetCommand}" Click="EnterPresetName"/>
+                                                <MenuItem Header="{loc:Loc Key='Update preset'}" Command="{Binding UpdateOutputPresetCommand}"/>
+                                                <MenuItem Header="{loc:Loc Key='Reapply'}" Command="{Binding ApplyOutputPresetCommand}"/>
+                                                <MenuItem Header="{loc:Loc Key='Delete'}" Command="{Binding DeleteOutputPresetCommand}"/>
+                                            </ContextMenu>
+                                        </Button.ContextMenu>
+                                    </Button>
+                                    <TextBlock Text="{loc:Loc Path=OutputPresetStatus}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                    <ItemsControl ItemsSource="{Binding Settings.Outputs}"><ItemsControl.ItemTemplate><DataTemplate><CheckBox Content="{loc:Loc Path=Title}" IsChecked="{Binding Enabled}" ToolTip="{loc:Loc Key='Help.Enabled'}" ToolTipService.ShowOnDisabled="True"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                                    <Separator Margin="0,9"/>
+                                    <TextBlock Text="{loc:Loc Path=CurrentOutput.Title}" Style="{StaticResource Heading}"/>
+                                    <ContentControl Content="{Binding CurrentOutput}" ContentTemplate="{StaticResource OutputFields}"/>
+                                    <Separator Margin="0,9"/>
+                                    <TextBlock Text="{loc:Loc Key='Expected Destination'}" Style="{StaticResource Heading}"/>
+                                    <Button Content="{loc:Loc Key='Output location'}"
+                                            Command="{Binding OpenStorageSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            HorizontalAlignment="Left" Margin="0,0,0,5"
+                                            ToolTip="{loc:Loc Key='Help.OpenStorageSettings'}"/>
+                                    <TextBlock Text="{Binding PlannedName}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding PlannedPath}" TextWrapping="Wrap" Style="{StaticResource Muted}" Margin="0,5"/></StackPanel></DataTemplate>
+    </Window.Resources>
     <DockPanel Background="{StaticResource WindowBrush}">
         <Border DockPanel.Dock="Top" Background="{StaticResource PanelBrush}" Padding="8" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
             <DockPanel>
@@ -183,7 +249,7 @@
                             <ProgressBar Height="4" Minimum="0" Maximum="100" Value="{Binding OutputProgress}" Margin="0,0,0,6"/>
                             <WrapPanel>
                                 <Button Content="{loc:Loc Key='▶ Preview'}" Command="{Binding PlayOutputCommand}" ToolTip="{loc:Loc Key='Help.OutputPreview'}" ToolTipService.ShowOnDisabled="True"/>
-                                <Button Content="{loc:Loc Key='Ⅱ Pause'}" Command="{Binding PauseOutputCommand}" ToolTip="{loc:Loc Key='Help.Pause'}" ToolTipService.ShowOnDisabled="True"/>
+                                <Button Content="{loc:Loc Key='Play / Pause'}" Command="{Binding PauseOutputCommand}" ToolTip="{loc:Loc Key='Play / Pause'}" ToolTipService.ShowOnDisabled="True"/>
                                 <Button Content="{loc:Loc Key='Generate enabled outputs'}" Command="{Binding GenerateThumbnailsCommand}" Style="{StaticResource Primary}" ToolTip="{loc:Loc Key='Help.GenerateEnabledOutputs'}" ToolTipService.ShowOnDisabled="True"/>
                                 <Button Content="{loc:Loc Key='Cancel generation'}" Command="{Binding CancelThumbnailOutputCommand}" IsEnabled="{Binding OutputBusy}" ToolTip="{loc:Loc Key='Help.CancelGeneration'}" ToolTipService.ShowOnDisabled="True"/>
                             </WrapPanel>
@@ -193,7 +259,7 @@
                                 <ComboBox ItemsSource="{Binding GeneratedFiles}" SelectedItem="{Binding SelectedGeneratedFile}" AutomationProperties.Name="{loc:Loc Key='Generated outputs'}" ToolTip="{loc:Loc Key='Help.SelectedGeneratedFile'}" ToolTipService.ShowOnDisabled="True"/>
                             </DockPanel>
                         </StackPanel>
-                        <c:PreviewSurface Frame="{Binding OutputImage}" Output="{Binding CurrentOutput}"/>
+                        <c:PreviewSurface Frame="{Binding OutputImage}" Output="{Binding CurrentOutput}" ToolTip="{loc:Loc Key='Inspect preview with wheel, drag to pan, double-click to fit.'}"/>
                     </DockPanel>
                 </TabItem>
                 <TabItem Header="{loc:Loc Key='Queue'}">
@@ -275,71 +341,8 @@
                     <ContentControl Content="{Binding}">
                         <ContentControl.Style><Style TargetType="ContentControl">
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding Tab}" Value="0"><Setter Property="ContentTemplate"><Setter.Value><DataTemplate><StackPanel Margin="11"><TextBlock Text="{loc:Loc Key='VR Correction'}" Style="{StaticResource Heading}"/>
-                                    <TextBlock Text="{loc:Loc Path=VideoProcessingStatus}" Style="{StaticResource Muted}" TextWrapping="Wrap"/>
-                                    <TextBlock Text="{Binding MediaDetails}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
-                                    <ContentControl Content="{Binding Correction}" ContentTemplate="{StaticResource VrFields}" Margin="0,13,0,3"/>
-                                    <CheckBox Content="{loc:Loc Key='Projection guides'}" IsChecked="{Binding ShowProjectionGuides}"
-                                              ToolTip="{loc:Loc Key='Help.ProjectionGuides'}" Margin="0,0,0,6"/>
-                                    <ComboBox ItemsSource="{Binding PreviewAspects}" SelectedItem="{Binding Correction.PreviewAspect}"
-                                              AutomationProperties.Name="{loc:Loc Key='VR preview aspect ratio'}" Margin="0,0,0,6" ToolTip="{loc:Loc Key='Help.Correction.PreviewAspect'}" ToolTipService.ShowOnDisabled="True"/>
-                                    <CheckBox Content="{loc:Loc Key='Wide View'}" IsChecked="{Binding Correction.WideView}"
-                                              IsEnabled="{Binding Correction.UsesLegacyOutput}"
-                                              ToolTip="{loc:Loc Key='Choose a VR projection to widen the horizontal view while compressing the edges.'}"/>
-                                    <TextBlock Text="{loc:Loc Key='Choose a VR projection. Click or drag on Source to aim, or drag the square handle to resize. Scroll to change FOV.'}" Style="{StaticResource Muted}" TextWrapping="Wrap"/>
-                                    <Button Content="{loc:Loc Key='Reset'}" Command="{Binding ResetVrCommand}" Margin="0,9,0,13" ToolTip="{loc:Loc Key='Help.Reset'}" ToolTipService.ShowOnDisabled="True"/>
-                                    <TextBlock Text="{loc:Loc Key='VR Presets'}" Style="{StaticResource Heading}"/>
-                                    <DockPanel Margin="0,0,0,6">
-                                        <Button DockPanel.Dock="Right" Content="{loc:Loc Key='Reapply'}" Command="{Binding ApplyVrPresetCommand}" Margin="6,0,0,0" ToolTip="{loc:Loc Key='Help.Load'}" ToolTipService.ShowOnDisabled="True"/>
-                                        <ComboBox ItemsSource="{Binding VrPresets}" SelectedItem="{Binding SelectedVrPreset}" ItemTemplate="{StaticResource PresetItem}"
-                                                  AutomationProperties.Name="{loc:Loc Key='Saved VR preset'}" ToolTip="{loc:Loc Key='Help.SelectedVrPreset'}" ToolTipService.ShowOnDisabled="True"/>
-                                    </DockPanel>
-                                    <DockPanel Margin="0,0,0,6">
-                                        <Button DockPanel.Dock="Right" Content="{loc:Loc Key='Save Preset'}" Command="{Binding SaveVrPresetCommand}" Margin="6,0,0,0" ToolTip="{loc:Loc Key='Help.SavePreset'}" ToolTipService.ShowOnDisabled="True"/>
-                                        <TextBox AutomationProperties.Name="{loc:Loc Key='New preset name'}" ToolTip="{loc:Loc Key='New preset name'}" MaxLength="80"
-                                                 Text="{Binding VrPresetName, UpdateSourceTrigger=PropertyChanged}">
-                                            <TextBox.InputBindings><KeyBinding Key="Enter" Command="{Binding SaveVrPresetCommand}"/></TextBox.InputBindings>
-                                        </TextBox>
-                                    </DockPanel>
-                                    <TextBlock Text="{loc:Loc Path=PresetStatus}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,7"/>
-                                    <TextBlock Text="{loc:Loc Key='Apply Settings'}" Style="{StaticResource Heading}"/>
-                                    <ComboBox ItemsSource="{Binding Scopes}" SelectedItem="{Binding Scope}" Margin="0,0,0,7" ToolTip="{loc:Loc Key='Help.Scope'}" ToolTipService.ShowOnDisabled="True"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{loc:Loc}"/></DataTemplate></ComboBox.ItemTemplate></ComboBox>
-                                    <Button Content="{loc:Loc Key='Apply to Scope'}" Style="{StaticResource Primary}" Command="{Binding ApplyVrCommand}" CommandParameter="{Binding Selection}" Margin="0" ToolTip="{loc:Loc Key='Help.ApplyToScope'}" ToolTipService.ShowOnDisabled="True"/></StackPanel></DataTemplate></Setter.Value></Setter></DataTrigger>
-                                <DataTrigger Binding="{Binding Tab}" Value="1"><Setter Property="ContentTemplate"><Setter.Value><DataTemplate><StackPanel Margin="11"><TextBlock Text="{loc:Loc Key='Output Settings'}" Style="{StaticResource Heading}"/>
-                                    <TextBlock Text="{loc:Loc Key='Output Presets'}" Style="{StaticResource Heading}"/>
-                                    <DockPanel Margin="0,0,0,5">
-                                        <Button DockPanel.Dock="Right" Content="{loc:Loc Key='Delete'}" Command="{Binding DeleteOutputPresetCommand}"
-                                                Margin="6,0,0,0" ToolTip="{loc:Loc Key='Help.DeleteOutputPreset'}" ToolTipService.ShowOnDisabled="True"/>
-                                        <Button DockPanel.Dock="Right" Content="{loc:Loc Key='Reapply'}" Command="{Binding ApplyOutputPresetCommand}"
-                                                Margin="6,0,0,0" ToolTip="{loc:Loc Key='Help.LoadOutputPreset'}"/>
-                                        <ComboBox ItemsSource="{Binding OutputPresets}" SelectedItem="{Binding SelectedOutputPreset}" ItemTemplate="{StaticResource PresetItem}"
-                                                  AutomationProperties.Name="{loc:Loc Key='Output Presets'}">
-
-                                        </ComboBox>
-                                    </DockPanel>
-                                    <DockPanel>
-                                        <Button DockPanel.Dock="Right" Content="{loc:Loc Key='Save Preset'}" Command="{Binding SaveOutputPresetCommand}"
-                                                Margin="6,0,0,0" ToolTip="{loc:Loc Key='Help.SaveOutputPreset'}"/>
-                                        <TextBox Text="{Binding OutputPresetName, UpdateSourceTrigger=PropertyChanged}" MaxLength="80"
-                                                 AutomationProperties.Name="{loc:Loc Key='New preset name'}" ToolTip="{loc:Loc Key='New preset name'}">
-                                            <TextBox.InputBindings><KeyBinding Key="Enter" Command="{Binding SaveOutputPresetCommand}"/></TextBox.InputBindings>
-                                        </TextBox>
-                                    </DockPanel>
-                                    <TextBlock Text="{loc:Loc Path=OutputPresetStatus}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,6"/>
-                                    <Button Content="{loc:Loc Key='Update preset'}" Command="{Binding UpdateOutputPresetCommand}"
-                                            HorizontalAlignment="Left" Margin="0,0,0,5"/>
-                                    <ItemsControl ItemsSource="{Binding Settings.Outputs}"><ItemsControl.ItemTemplate><DataTemplate><CheckBox Content="{loc:Loc Path=Title}" IsChecked="{Binding Enabled}" ToolTip="{loc:Loc Key='Help.Enabled'}" ToolTipService.ShowOnDisabled="True"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
-                                    <Separator Margin="0,9"/>
-                                    <TextBlock Text="{loc:Loc Path=CurrentOutput.Title}" Style="{StaticResource Heading}"/>
-                                    <ContentControl Content="{Binding CurrentOutput}" ContentTemplate="{StaticResource OutputFields}"/>
-                                    <Separator Margin="0,9"/>
-                                    <TextBlock Text="{loc:Loc Key='Expected Destination'}" Style="{StaticResource Heading}"/>
-                                    <Button Content="{loc:Loc Key='Output location'}"
-                                            Command="{Binding OpenStorageSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                            HorizontalAlignment="Left" Margin="0,0,0,5"
-                                            ToolTip="{loc:Loc Key='Help.OpenStorageSettings'}"/>
-                                    <TextBlock Text="{Binding PlannedName}" TextWrapping="Wrap"/>
-                                    <TextBlock Text="{Binding PlannedPath}" TextWrapping="Wrap" Style="{StaticResource Muted}" Margin="0,5"/></StackPanel></DataTemplate></Setter.Value></Setter></DataTrigger>
+                                <DataTrigger Binding="{Binding Tab}" Value="0"><Setter Property="ContentTemplate" Value="{StaticResource PresetInspector0}"/></DataTrigger>
+                                <DataTrigger Binding="{Binding Tab}" Value="1"><Setter Property="ContentTemplate" Value="{StaticResource PresetInspector1}"/></DataTrigger>
                                 <DataTrigger Binding="{Binding Tab}" Value="2"><Setter Property="ContentTemplate"><Setter.Value><DataTemplate><StackPanel Margin="11"><TextBlock Text="{loc:Loc Key='Job Details'}" Style="{StaticResource Heading}"/>
                                     <TextBlock Text="{loc:Loc Path=SelectedJob.Name, Empty='Select a queued video'}" TextWrapping="Wrap"/>
                                     <TextBlock Text="{loc:Loc Path=SelectedJob.Status}" Style="{StaticResource Muted}" Margin="0,5"/>

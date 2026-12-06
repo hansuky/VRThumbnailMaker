@@ -198,9 +198,34 @@
             </StackPanel>
             <DockPanel Margin="0,0,0,5" Visibility="{Binding IsGrid, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Columns'}"/><controls:RangeEditor Minimum="1" Maximum="4096" Step="1" Value="{Binding Cols}" ToolTip="{loc:Loc Key='Help.Cols'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
             <DockPanel Margin="0,0,0,5" Visibility="{Binding IsGrid, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Rows'}"/><controls:RangeEditor Minimum="1" Maximum="4096" Step="1" Value="{Binding Rows}" ToolTip="{loc:Loc Key='Help.Rows'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
-            <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Width (px)'}"/><controls:RangeEditor Minimum="32" Maximum="8192" Step="1" Value="{Binding Width}" ToolTip="{loc:Loc Key='Help.Width'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
-            <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Height (px)'}"/><controls:RangeEditor Minimum="32" Maximum="8192" Step="1" Value="{Binding Height}" ToolTip="{loc:Loc Key='Help.Height'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
-            <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Cell aspect'}"/><TextBox Text="{Binding Aspect, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.Aspect'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
+            <DockPanel Margin="0,0,0,5">
+                <TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Cell aspect'}"/>
+                <ComboBox ItemsSource="{x:Static vm:OutputOption.CellAspects}" SelectedItem="{Binding SelectedCellAspect, Mode=TwoWay}"
+                          AutomationProperties.Name="{loc:Loc Key='Cell aspect'}" ToolTip="{loc:Loc Key='Help.Aspect'}">
+                    <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{loc:Loc}"/></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+            </DockPanel>
+            <DockPanel Margin="0,0,0,5" Visibility="{Binding IsCustomAspect, Converter={StaticResource VisibleIf}}">
+                <TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Custom ratio'}"/>
+                <controls:CommitOnEnterTextBox Text="{Binding Aspect, UpdateSourceTrigger=LostFocus}"
+                                               AutomationProperties.Name="{loc:Loc Key='Custom ratio'}" ToolTip="{loc:Loc Key='Help.Aspect'}"/>
+            </DockPanel>
+            <DockPanel Margin="0,0,0,5">
+                <TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Output size mode'}"/>
+                <ComboBox ItemsSource="{x:Static vm:OutputOption.SizeModes}" SelectedItem="{Binding SizeMode}"
+                          AutomationProperties.Name="{loc:Loc Key='Output size mode'}">
+                    <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{loc:Loc}"/></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+            </DockPanel>
+            <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Width (px)'}"/><controls:RangeEditor Minimum="32" Maximum="8192" Step="1" Value="{Binding Width}" IsEnabled="{Binding CanEditWidth}" ToolTip="{loc:Loc Key='Help.Width'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
+            <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Height (px)'}"/><controls:RangeEditor Minimum="32" Maximum="8192" Step="1" Value="{Binding Height}" IsEnabled="{Binding CanEditHeight}" ToolTip="{loc:Loc Key='Help.Height'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
+            <TextBlock Text="{loc:Loc Path=AutoSizeStatus}" TextWrapping="Wrap">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+                        <Style.Triggers><DataTrigger Binding="{Binding AutoSizeStatus}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
             <DockPanel Margin="0,0,0,5" Visibility="{Binding IsGrid, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Gap (px)'}"/><controls:RangeEditor Minimum="0" Maximum="4096" Step="1" Value="{Binding Gap}" ToolTip="{loc:Loc Key='Help.Gap'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
             <DockPanel Margin="0,0,0,5" Visibility="{Binding IsGrid, Converter={StaticResource VisibleIf}}"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Margin (px)'}"/><controls:RangeEditor Minimum="0" Maximum="4096" Step="1" Value="{Binding Margin}" ToolTip="{loc:Loc Key='Help.Margin'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>
             <DockPanel Margin="0,0,0,5"><TextBlock DockPanel.Dock="Left" Width="118" Text="{loc:Loc Key='Trim start (s)'}"/><TextBox Text="{Binding ExcludeStart, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Help.ExcludeStart'}" ToolTipService.ShowOnDisabled="True"/></DockPanel>

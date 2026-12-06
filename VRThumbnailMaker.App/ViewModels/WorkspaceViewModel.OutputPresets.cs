@@ -32,6 +32,7 @@ public sealed partial class WorkspaceViewModel
     [NotifyCanExecuteChangedFor(nameof(ApplyOutputPresetCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteOutputPresetCommand))]
     [NotifyCanExecuteChangedFor(nameof(UpdateOutputPresetCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RenameOutputPresetCommand))]
     private OutputPreset? selectedOutputPreset;
     [ObservableProperty] private string outputPresetName = "";
     [ObservableProperty] private string outputPresetStatus = "";
@@ -39,6 +40,7 @@ public sealed partial class WorkspaceViewModel
     [NotifyCanExecuteChangedFor(nameof(SaveOutputPresetCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteOutputPresetCommand))]
     [NotifyCanExecuteChangedFor(nameof(UpdateOutputPresetCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RenameOutputPresetCommand))]
     private bool outputPresetBusy;
 
     private void LoadOutputPresets()
@@ -173,8 +175,7 @@ public sealed partial class WorkspaceViewModel
     {
         if (OutputPresetBusy) return;
         var name = OutputPresetName.Trim();
-        if (name.Length is 0 or > 80 || OutputPresets.Any(preset => preset.Name.Equals(name, StringComparison.OrdinalIgnoreCase) ||
-            preset.BuiltIn && UiLanguage.Text(preset.Name).Equals(name, StringComparison.OrdinalIgnoreCase)))
+        if (!IsAvailableOutputName(name))
         {
             OutputPresetStatus = "Enter a new preset name.";
             return;
@@ -206,6 +207,49 @@ public sealed partial class WorkspaceViewModel
 
     private bool CanSaveOutputPreset() => !OutputPresetBusy;
 
+    private bool IsAvailableOutputName(string name, OutputPreset? except = null) =>
+        name.Length is > 0 and <= 80 && !OutputPresets.Any(preset => !ReferenceEquals(preset, except) &&
+            (preset.Name.Equals(name, StringComparison.OrdinalIgnoreCase) ||
+                preset.BuiltIn && UiLanguage.Text(preset.Name).Equals(name, StringComparison.OrdinalIgnoreCase)));
+
+    [RelayCommand(CanExecute = nameof(CanDeleteOutputPreset))]
+    private async Task RenameOutputPresetAsync()
+    {
+        if (!CanDeleteOutputPreset() || SelectedOutputPreset is not { } preset ||
+            preset.ForType(CurrentOutput.Type) is not { } option) return;
+        var name = OutputPresetName.Trim();
+        if (!IsAvailableOutputName(name, preset))
+        {
+            OutputPresetStatus = "Enter a new preset name.";
+            return;
+        }
+        if (name == preset.Name) return;
+
+        var type = option.Type;
+        var renamed = new OutputPreset(name, [option]);
+        var remaining = preset.Outputs.Where(item => item.Type != type && preset.ForType(item.Type) is not null).ToArray();
+        var users = outputPresets.Where(item => !item.BuiltIn && !ReferenceEquals(item, preset)).Append(renamed);
+        var updated = (remaining.Length == 0 ? users : users.Append(preset with { Outputs = remaining })).ToArray();
+        OutputPresetBusy = true;
+        try
+        {
+            await WritePresetsAsync(outputPresetPath, updated);
+            outputPresets.RemoveAll(item => !item.BuiltIn);
+            outputPresets.AddRange(updated);
+            if (presetSelection.Outputs.GetValueOrDefault(type) == preset.Name ||
+                CurrentOutput.Type == type && ReferenceEquals(SelectedOutputPreset, preset))
+                RememberOutputPreset(type, name);
+            RefreshOutputPresets();
+            OutputPresetStatus = "Preset renamed.";
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            OutputPresetStatus = "Preset could not be saved.";
+            AddLog("Error", "Output Presets", error.Message);
+        }
+        finally { OutputPresetBusy = false; }
+    }
+
     [RelayCommand(CanExecute = nameof(CanDeleteOutputPreset))]
     private async Task UpdateOutputPresetAsync()
     {
@@ -224,10 +268,10 @@ public sealed partial class WorkspaceViewModel
         {
             await WritePresetsAsync(outputPresetPath, updated);
             outputPresets[index] = replacement;
-            if (CurrentOutput.Type == type)
+            if (CurrentOutput.Type == type && ReferenceEquals(SelectedOutputPreset, preset))
             {
                 UpdateOutputPresetList(replacement);
-                OutputPresetStatus = "Output preset saved.";
+                OutputPresetStatus = "Preset updated.";
             }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -242,10 +286,13 @@ public sealed partial class WorkspaceViewModel
         SelectedOutputPreset is { BuiltIn: false } preset && preset.ForType(CurrentOutput.Type) is not null;
 
     [RelayCommand(CanExecute = nameof(CanDeleteOutputPreset))]
-    private async Task DeleteOutputPresetAsync()
+    private Task DeleteOutputPresetAsync() =>
+        CanDeleteOutputPreset() && SelectedOutputPreset is { } preset && ConfirmPresetDeletion(preset.Name)
+            ? RemoveOutputPresetAsync(preset, CurrentOutput.Type)
+            : Task.CompletedTask;
+
+    private async Task RemoveOutputPresetAsync(OutputPreset preset, string type)
     {
-        if (!CanDeleteOutputPreset() || SelectedOutputPreset is not { } preset) return;
-        var type = CurrentOutput.Type;
         var remaining = preset.Outputs.Where(option => option.Type != type && preset.ForType(option.Type) is not null).ToArray();
         var updated = outputPresets.Where(item => !item.BuiltIn && !ReferenceEquals(item, preset)).ToList();
         if (remaining.Length > 0) updated.Add(preset with { Outputs = remaining });
@@ -261,9 +308,10 @@ public sealed partial class WorkspaceViewModel
                 presetSelection.Outputs.Remove(type);
                 presetSelectionChanged = true;
             }
-            var selected = SelectedOutputPreset;
-            var visible = OutputPresets;
-            UpdateOutputPresetList(visible.Contains(selected) ? selected : visible.FirstOrDefault());
+            if (CurrentOutput.Type == type && ReferenceEquals(SelectedOutputPreset, preset))
+                UpdateOutputPresetList(null);
+            else
+                RefreshOutputPresets(resetEditor: false);
             if (CurrentOutput.Type == type) OutputPresetStatus = "Output preset deleted.";
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)

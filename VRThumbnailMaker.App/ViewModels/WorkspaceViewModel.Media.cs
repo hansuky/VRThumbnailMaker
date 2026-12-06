@@ -269,7 +269,7 @@ public sealed partial class WorkspaceViewModel
         return new(eye, projection, Math.Clamp(useSourceFov ? sourceHorizontal : correction.Fov, 20, limit), correction.Yaw, correction.Pitch, correction.Roll,
             correction.WideView, correction.PreviewAspect switch
             {
-                "4:3" => 4d / 3, "1:1" => 1, "9:16" => 9d / 16, "21:9" => 21d / 9, _ => 16d / 9
+                "4:3" => 4d / 3, "3:4" => 3d / 4, "1:1" => 1, "9:16" => 9d / 16, "21:9" => 21d / 9, _ => 16d / 9
             }, correction.CenterMagnification, correction.EdgeStretchCorrection,
             correction.EdgeMode == "Radial" ? EdgeStretchMode.Radial : EdgeStretchMode.Horizontal,
             new(layout, input, output, sourceHorizontal, sourceVertical, useSourceFov ? sourceVertical : correction.OutputVertical, correction.PaniniDistance,
@@ -343,6 +343,8 @@ public sealed partial class WorkspaceViewModel
         thumbnailPreviewRequest?.Cancel();
         thumbnailExportRequest?.Cancel();
         outputTimer?.Stop();
+        foreach (var snapshot in snapshots.Values) snapshot.Dispose();
+        snapshots.Clear();
         CancelPlayback();
         FfmpegRuntime.Message -= OnNativeLog;
         frameRequest?.Cancel();

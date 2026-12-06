@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Media.Imaging;
@@ -20,6 +19,8 @@ public sealed partial class WorkspaceViewModel
     private CancellationTokenSource? thumbnailExportRequest;
     private DispatcherTimer? outputTimer;
     private ThumbnailPreview? latestPreview;
+    private readonly Dictionary<(string Path, string Type), PreviewSnapshot> snapshots = [];
+    private PreviewSnapshot? displayedSnapshot;
     private int previewIndex;
 
     [ObservableProperty] private BitmapSource? outputImage;
@@ -49,11 +50,10 @@ public sealed partial class WorkspaceViewModel
 
     private static ThumbnailOptions GetThumbnailOptions(OutputOption option)
     {
-        var aspect = option.Aspect?.Split(':');
-        if (aspect is not { Length: 2 } ||
-            !double.TryParse(aspect[0], NumberStyles.Float, CultureInfo.CurrentCulture, out var width) ||
-            !double.TryParse(aspect[1], NumberStyles.Float, CultureInfo.CurrentCulture, out var height) || width <= 0 || height <= 0)
+        if (!OutputOption.TryGetAspect(option.Aspect, out var cellAspect))
             throw new ArgumentException("Enter an aspect such as 16:9.");
+        if (option.AutoSizeStatus.Length != 0)
+            throw new ArgumentException(Localization.UiLanguage.Text(option.AutoSizeStatus));
         var kind = option.Type switch
         {
             "sheet" => ThumbnailKind.Sheet,
@@ -62,7 +62,7 @@ public sealed partial class WorkspaceViewModel
             "grid" => ThumbnailKind.MotionGrid,
             _ => throw new ArgumentException("Unknown output type.")
         };
-        return new(kind, option.Width, option.Height, option.Cols, option.Rows, width / height, option.Gap, option.Margin,
+        return new(kind, option.Width, option.Height, option.Cols, option.Rows, cellAspect, option.Gap, option.Margin,
             option.Background, option.Timestamps, option.VideoInfo, option.Quality, option.Loop,
             kind == ThumbnailKind.Slideshow ? option.SceneCount : option.ClipCount,
             option.SceneMilliseconds, option.Fps, kind == ThumbnailKind.MotionGrid ? option.MotionSeconds : option.ClipSeconds,
@@ -147,11 +147,43 @@ public sealed partial class WorkspaceViewModel
         return completion.Task;
     }
 
-    private void InvalidateThumbnailPreview()
+    private async void InvalidateThumbnailPreview()
     {
         thumbnailPreviewRequest?.Cancel();
         outputTimer?.Stop();
         if (Tab != 1 || closed) return;
+        if (SelectedMedia is { } media && snapshots.TryGetValue((media.Path, CurrentOutput.Type), out var snapshot))
+        {
+            if (latestPreview is null || displayedSnapshot != snapshot)
+            {
+                OutputImage = null;
+                latestPreview = null;
+                displayedSnapshot = null;
+                using var restore = new CancellationTokenSource();
+                thumbnailPreviewRequest = restore;
+                try
+                {
+                    var loaded = await Task.Run(() => snapshot.Load(restore.Token), restore.Token);
+                    if (restore.IsCancellationRequested || closed) return;
+                    latestPreview = loaded;
+                    displayedSnapshot = snapshot;
+                    previewIndex = snapshot.FrameIndex;
+                    OutputImage = loaded.Images[previewIndex];
+                }
+                catch (OperationCanceledException) when (restore.IsCancellationRequested) { return; }
+                catch (Exception error)
+                {
+                    if (!restore.IsCancellationRequested) OutputStatusText = error.Message;
+                    return;
+                }
+                finally { if (thumbnailPreviewRequest == restore) thumbnailPreviewRequest = null; }
+            }
+            OutputSummary = snapshot.Summary;
+            OutputTimes = snapshot.Times;
+            if (!OutputBusy) { OutputStatusText = "Last generated preview"; OutputProgress = 100; }
+            return;
+        }
+        displayedSnapshot = null;
         latestPreview = null;
         OutputImage = null;
         OutputTimes = "";
@@ -169,11 +201,9 @@ public sealed partial class WorkspaceViewModel
     private async Task PlayOutputAsync()
     {
         if (SelectedMedia is not { } selected || OutputBusy || closed || Tab != 1) return;
-        if (latestPreview is not null)
-        {
-            StartOutputPlayback();
-            return;
-        }
+        thumbnailPreviewRequest?.Cancel();
+        outputTimer?.Stop();
+        var key = (selected.Path, CurrentOutput.Type);
         using var request = new CancellationTokenSource();
         thumbnailPreviewRequest = request;
         var token = request.Token;
@@ -185,7 +215,12 @@ public sealed partial class WorkspaceViewModel
             var run = await RunThumbnailsAsync(selected.Path, [new(GetThumbnailOptions(CurrentOutput), null)],
                 correction, true, "Skip", token);
             if (token.IsCancellationRequested || closed || Tab != 1) return;
-            latestPreview = run.Preview!;
+            var generated = run.Preview!;
+            var snapshot = await Task.Run(() => new PreviewSnapshot(generated, token), token);
+            if (token.IsCancellationRequested || closed) { snapshot.Dispose(); return; }
+            if (snapshots.Remove(key, out var previous)) previous.Dispose();
+            snapshots[key] = displayedSnapshot = snapshot;
+            latestPreview = generated;
             previewIndex = 0;
             OutputImage = latestPreview.Images[0];
             var plan = latestPreview.Plan;
@@ -197,6 +232,8 @@ public sealed partial class WorkspaceViewModel
                 OutputSummary += "\n" + Localization.UiLanguage.Text("Preview before encoding. Open the generated file to check compression or palette.");
             OutputTimes = string.Join("  ·  ", latestPreview.Positions.Take(20).Select(value => value.ToString(@"hh\:mm\:ss\.fff")));
             if (latestPreview.Positions.Count > 20) OutputTimes += $"  … +{latestPreview.Positions.Count - 20}";
+            snapshot.Summary = OutputSummary;
+            snapshot.Times = OutputTimes;
             OutputStatusText = $"Ready · {run.Backend} · {run.Samples} extracted, {run.Reused} reused";
             OutputProgress = 100;
             StartOutputPlayback();
@@ -236,15 +273,22 @@ public sealed partial class WorkspaceViewModel
             {
                 outputTimer?.Stop();
                 OutputImage = preview.Images[^1];
+                if (displayedSnapshot is { } ended) ended.FrameIndex = preview.Images.Count - 1;
                 return;
             }
         }
         else previewIndex++;
         OutputImage = preview.Images[previewIndex];
+        if (displayedSnapshot is { } snapshot) snapshot.FrameIndex = previewIndex;
         outputTimer!.Interval = TimeSpan.FromMilliseconds(preview.Plan.Frames[previewIndex].DurationMilliseconds);
     }
 
-    [RelayCommand] private void PauseOutput() => outputTimer?.Stop();
+    [RelayCommand]
+    private void PauseOutput()
+    {
+        if (outputTimer?.IsEnabled == true) outputTimer.Stop();
+        else StartOutputPlayback();
+    }
 
     [RelayCommand]
     private async Task GenerateThumbnailsAsync()

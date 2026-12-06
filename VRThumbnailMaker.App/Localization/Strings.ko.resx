@@ -484,4 +484,28 @@
   <data name="Projection guides" xml:space="preserve"><value>투영 안내선</value></data>
   <data name="Help.ProjectionGuides" xml:space="preserve"><value>원본과 보정 화면에 서로 대응하는 중심점과 가로·세로 안내선을 표시합니다.</value></data>
   <data name="Output range constraints" xml:space="preserve"><value>행 × 열은 최대 4,096셀입니다. 간격과 여백은 셀이 출력 안에 들어오는 범위에서 설정하세요. 출력은 최대 3,400만 픽셀이며 MP4의 너비와 높이는 짝수여야 합니다. 앞뒤 제외 시간의 합은 영상 길이보다 짧아야 합니다.</value></data>
+  <data name="Preset name for saving or renaming" xml:space="preserve"><value>새로 저장하거나 변경할 이름</value></data>
+  <data name="Save as new" xml:space="preserve"><value>새로 저장</value></data>
+  <data name="Delete preset" xml:space="preserve"><value>프리셋 삭제</value></data>
+  <data name="Delete the preset “{0}”?" xml:space="preserve"><value>프리셋 ‘{0}’을(를) 삭제할까요?</value></data>
+  <data name="Preset saved." xml:space="preserve"><value>프리셋을 저장했습니다.</value></data>
+  <data name="Preset renamed." xml:space="preserve"><value>프리셋 이름을 변경했습니다.</value></data>
+  <data name="Preset updated." xml:space="preserve"><value>현재 설정으로 프리셋을 업데이트했습니다.</value></data>
+  <data name="Preset deleted." xml:space="preserve"><value>프리셋을 삭제했습니다.</value></data>
+  <data name="Help.PresetSaveNew" xml:space="preserve"><value>현재 설정을 입력한 이름으로 새로 저장합니다.</value></data>
+  <data name="Help.PresetRename" xml:space="preserve"><value>선택한 사용자 프리셋의 이름만 변경합니다.</value></data>
+  <data name="Help.PresetUpdate" xml:space="preserve"><value>선택한 사용자 프리셋에 현재 설정값을 저장합니다.</value></data>
+  <data name="Help.PresetDelete" xml:space="preserve"><value>선택한 사용자 프리셋을 삭제합니다. 기본 프리셋은 그대로 유지됩니다.</value></data>
+  <data name="Custom ratio" xml:space="preserve"><value>사용자 지정 비율</value></data>
+  <data name="Output size mode" xml:space="preserve"><value>출력 크기 계산</value></data>
+  <data name="Manual size" xml:space="preserve"><value>가로·세로 직접 입력</value></data>
+  <data name="Calculate height from width" xml:space="preserve"><value>가로 기준 · 세로 자동</value></data>
+  <data name="Calculate width from height" xml:space="preserve"><value>세로 기준 · 가로 자동</value></data>
+  <data name="Check the cell ratio, rows, columns and spacing." xml:space="preserve"><value>셀 비율, 행·열, 간격과 여백을 확인하세요.</value></data>
+  <data name="The calculated size does not fit the output limits." xml:space="preserve"><value>계산된 크기가 출력 한도를 벗어납니다. 기준 크기나 그리드 설정을 조정하세요.</value></data>
+  <data name="Manage presets…" xml:space="preserve"><value>프리셋 관리 ▾</value></data>
+  <data name="Last generated preview" xml:space="preserve"><value>마지막으로 만든 미리보기 · 현재 설정을 반영하려면 미리보기를 누르세요.</value></data>
+  <data name="Inspect preview with wheel, drag to pan, double-click to fit." xml:space="preserve"><value>휠로 확대·축소하고 드래그로 이동합니다. 더블클릭하면 화면에 맞춥니다.</value></data>
+  <data name="Play / Pause" xml:space="preserve"><value>재생 / 일시 정지</value></data>
+  <data name="Preset name" xml:space="preserve"><value>프리셋 이름</value></data>
 </root>

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using VRThumbnailMaker.App.Localization;
@@ -16,7 +17,7 @@ public sealed record VrPreset(string Name, VrOptions Options)
 
 public sealed partial class WorkspaceViewModel
 {
-    private static readonly string PresetPath = Path.Combine(
+    private readonly string vrPresetPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "VRThumbnailMaker", "vr-presets.json");
     private readonly string presetSelectionPath = Path.Combine(
@@ -31,6 +32,12 @@ public sealed partial class WorkspaceViewModel
 
     public ObservableCollection<VrPreset> VrPresets { get; } = [];
     [ObservableProperty] private VrPreset? selectedVrPreset;
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveVrPresetCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RenameVrPresetCommand))]
+    [NotifyCanExecuteChangedFor(nameof(UpdateVrPresetCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteVrPresetCommand))]
+    private bool vrPresetBusy;
     [ObservableProperty] private string vrPresetName = "";
     [ObservableProperty] private string presetStatus = "";
 
@@ -63,8 +70,8 @@ public sealed partial class WorkspaceViewModel
         }) { BuiltIn = true });
         try
         {
-            if (File.Exists(PresetPath))
-                foreach (var preset in JsonSerializer.Deserialize<VrPreset[]>(File.ReadAllText(PresetPath)) ?? [])
+            if (File.Exists(vrPresetPath))
+                foreach (var preset in JsonSerializer.Deserialize<VrPreset[]>(File.ReadAllText(vrPresetPath)) ?? [])
                     if (preset is not null && !string.IsNullOrWhiteSpace(preset.Name) && preset.Options is not null)
                         VrPresets.Add(preset);
         }
@@ -126,34 +133,90 @@ public sealed partial class WorkspaceViewModel
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanSaveVrPreset))]
     private async Task SaveVrPresetAsync()
     {
         var name = VrPresetName.Trim();
-        if (name.Length == 0 || VrPresets.Any(preset => preset.Name.Equals(name, StringComparison.OrdinalIgnoreCase) ||
-            preset.BuiltIn && UiLanguage.Text(preset.Name).Equals(name, StringComparison.OrdinalIgnoreCase)))
+        if (!IsAvailableVrName(name))
         {
             PresetStatus = name.Length == 0 ? "Enter a preset name." : "That name is already in use.";
             return;
         }
 
         var preset = new VrPreset(name, Correction.Copy());
-        var updated = VrPresets.Where(item => !item.BuiltIn).Append(preset).ToArray();
+        await ChangeVrPresetAsync(null, preset, "Preset saved.");
+    }
+
+    private bool CanSaveVrPreset() => !VrPresetBusy;
+    private bool CanManageVrPreset() => !VrPresetBusy && SelectedVrPreset is { BuiltIn: false };
+
+    private bool IsAvailableVrName(string name, VrPreset? except = null) =>
+        name.Length is > 0 and <= 80 && !VrPresets.Any(preset => !ReferenceEquals(preset, except) &&
+            (preset.Name.Equals(name, StringComparison.OrdinalIgnoreCase) ||
+                preset.BuiltIn && UiLanguage.Text(preset.Name).Equals(name, StringComparison.OrdinalIgnoreCase)));
+
+    [RelayCommand(CanExecute = nameof(CanManageVrPreset))]
+    private async Task RenameVrPresetAsync()
+    {
+        if (!CanManageVrPreset() || SelectedVrPreset is not { } preset) return;
+        var name = VrPresetName.Trim();
+        if (!IsAvailableVrName(name, preset))
+        {
+            PresetStatus = "Enter a new preset name.";
+            return;
+        }
+        if (name != preset.Name)
+            await ChangeVrPresetAsync(preset, preset with { Name = name }, "Preset renamed.");
+    }
+
+    [RelayCommand(CanExecute = nameof(CanManageVrPreset))]
+    private Task UpdateVrPresetAsync() => CanManageVrPreset() && SelectedVrPreset is { } preset
+        ? ChangeVrPresetAsync(preset, preset with { Options = Correction.Copy() }, "Preset updated.")
+        : Task.CompletedTask;
+
+    [RelayCommand(CanExecute = nameof(CanManageVrPreset))]
+    private Task DeleteVrPresetAsync() => CanManageVrPreset() && SelectedVrPreset is { } preset && ConfirmPresetDeletion(preset.Name)
+        ? ChangeVrPresetAsync(preset, null, "Preset deleted.")
+        : Task.CompletedTask;
+
+    private static bool ConfirmPresetDeletion(string name) => MessageBox.Show(Application.Current.MainWindow,
+        string.Format(UiLanguage.Text("Delete the preset “{0}”?"), name), UiLanguage.Text("Delete preset"),
+        MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+
+    private async Task ChangeVrPresetAsync(VrPreset? original, VrPreset? replacement, string status)
+    {
+        var users = VrPresets.Where(item => !item.BuiltIn && !ReferenceEquals(item, original));
+        var updated = (replacement is null ? users : users.Append(replacement)).ToArray();
+        VrPresetBusy = true;
         try
         {
-            await WritePresetsAsync(PresetPath, updated);
-            VrPresets.Add(preset);
-            SelectPresetWithoutApplying(() => SelectedVrPreset = preset);
-            presetSelection = presetSelection with { Vr = preset.Name, VrBuiltIn = false };
-            RememberCorrection();
+            await WritePresetsAsync(vrPresetPath, updated);
+            var wasSelected = original is null || ReferenceEquals(SelectedVrPreset, original);
+            SelectPresetWithoutApplying(() =>
+            {
+                if (original is not null)
+                {
+                    var index = VrPresets.IndexOf(original);
+                    if (replacement is null) VrPresets.RemoveAt(index);
+                    else VrPresets[index] = replacement;
+                }
+                else if (replacement is not null) VrPresets.Add(replacement);
+                if (wasSelected) SelectedVrPreset = replacement;
+            });
+            if (wasSelected)
+            {
+                presetSelection = presetSelection with { Vr = replacement?.Name, VrBuiltIn = false };
+                RememberCorrection();
+            }
             VrPresetName = "";
-            PresetStatus = $"Saved · {name}";
+            PresetStatus = status;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             PresetStatus = "Preset could not be saved.";
             AddLog("Error", "VR Presets", error.Message);
         }
+        finally { VrPresetBusy = false; }
     }
 
     private static Task WritePresetsAsync<T>(string path, T presets) => Task.Run(async () =>
@@ -182,6 +245,9 @@ public sealed partial class WorkspaceViewModel
     partial void OnSelectedVrPresetChanged(VrPreset? value)
     {
         ApplyVrPresetCommand.NotifyCanExecuteChanged();
+        RenameVrPresetCommand.NotifyCanExecuteChanged();
+        UpdateVrPresetCommand.NotifyCanExecuteChanged();
+        DeleteVrPresetCommand.NotifyCanExecuteChanged();
         if (value is null || restoringPresetSelection) return;
         presetSelection = presetSelection with { Vr = value.Name, VrBuiltIn = value.BuiltIn };
         presetSelectionChanged = true;
