@@ -512,4 +512,5 @@
   <data name="Preview cache {0:N2} MiB" xml:space="preserve"><value>미리보기 캐시 {0:N2} MiB</value></data>
   <data name="Stop preview" xml:space="preserve"><value>미리보기 중지</value></data>
   <data name="Preview stopped" xml:space="preserve"><value>미리보기를 중지했습니다.</value></data>
+  <data name="Damaged video: replaced sample {0:g} with frame {1:g}." xml:space="preserve"><value>영상 손상으로 요청 시점 {0:g}에 {1:g} 프레임을 사용했습니다.</value></data>
 </root>

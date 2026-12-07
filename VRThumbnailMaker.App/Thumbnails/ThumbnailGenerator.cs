@@ -134,7 +134,8 @@ internal sealed class ThumbnailGenerator
                         }
                         if (spool.Count % 8 == 0 || spool.Count == unique.Length)
                             progress.Report(new(65d * spool.Count / unique.Length, $"Extracting {spool.Count}/{unique.Length} frames · {backend}", ReadBytes: preview ? video.BytesRead : null));
-                    }, token).GetAwaiter().GetResult();
+                    }, token, (bad, resumed) => progress.Report(new(65d * spool.Count / unique.Length,
+                        UiLanguage.Format("Damaged video: replaced sample {0:g} with frame {1:g}.", bad, resumed), IsOutputNotice: true))).GetAwaiter().GetResult();
                 }
                 catch (Exception error) when (backend != DecodeBackend.Cpu && i + 1 < backends.Count && CanFallback(error))
                 {

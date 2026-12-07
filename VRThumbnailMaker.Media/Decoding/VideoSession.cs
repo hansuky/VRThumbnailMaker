@@ -445,7 +445,9 @@ public sealed unsafe partial class VideoSession : IDisposable
         return result ?? throw new EndOfStreamException($"No decoded frame at {target}.");
     }
 
-    private void Decode(Func<TimeSpan, bool> consume)
+    private sealed class InvalidVideoPacket() : IOException("The decoder rejected invalid video data.");
+
+    private void Decode(Func<TimeSpan, bool> consume, bool identifyInvalidPackets = false)
     {
         try
         {
@@ -463,8 +465,11 @@ public sealed unsafe partial class VideoSession : IDisposable
                 input!.Check(read, "Read packet");
                 if (packet->stream_index == stream->index)
                 {
-                    FfmpegRuntime.Check(ffmpeg.avcodec_send_packet(decoder, packet), "Send video packet");
-                    if (ReceiveFrames(consume)) return;
+                    var sent = ffmpeg.avcodec_send_packet(decoder, packet);
+                    if (identifyInvalidPackets && sent == ffmpeg.AVERROR_INVALIDDATA)
+                        throw new InvalidVideoPacket();
+                    FfmpegRuntime.Check(sent, "Send video packet");
+                    if (ReceiveFrames(consume, identifyInvalidPackets)) return;
                 }
                 ffmpeg.av_packet_unref(packet);
             }
@@ -472,13 +477,14 @@ public sealed unsafe partial class VideoSession : IDisposable
         finally { ffmpeg.av_packet_unref(packet); }
     }
 
-    private bool ReceiveFrames(Func<TimeSpan, bool> consume)
+    private bool ReceiveFrames(Func<TimeSpan, bool> consume, bool identifyInvalidPackets = false)
     {
         while (true)
         {
             activeToken.ThrowIfCancellationRequested();
             var result = ffmpeg.avcodec_receive_frame(decoder, frame);
             if (result == ffmpeg.AVERROR(ffmpeg.EAGAIN) || result == ffmpeg.AVERROR_EOF) return false;
+            if (identifyInvalidPackets && result == ffmpeg.AVERROR_INVALIDDATA) throw new InvalidVideoPacket();
             FfmpegRuntime.Check(result, "Decode frame");
             try
             {

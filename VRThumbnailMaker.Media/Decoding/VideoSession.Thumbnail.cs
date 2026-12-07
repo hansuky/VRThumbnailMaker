@@ -8,7 +8,7 @@ public readonly record struct ThumbnailSample(TimeSpan Time, int Width, int Heig
 public sealed unsafe partial class VideoSession
 {
     public Task ExtractThumbnailsAsync(IReadOnlyList<ThumbnailSample> samples, VrTransform transform, GpuAdapter? adapter,
-        Action<ThumbnailSample, BgraFrame> accept, CancellationToken token) => Task.Run(() => Run(token, () =>
+        Action<ThumbnailSample, BgraFrame> accept, CancellationToken token, Action<TimeSpan, TimeSpan>? recovered = null) => Task.Run(() => Run(token, () =>
     {
         var ordered = samples.Distinct().OrderBy(x => x.Time).ToArray();
         D3D11VrRenderer? upload = null;
@@ -23,15 +23,16 @@ public sealed unsafe partial class VideoSession
 
                 var index = start;
                 var target = Seek(ordered[start].Time);
-                Decode(pts =>
+                bool Consume(TimeSpan pts, bool substitute = false)
                 {
                     activeBudget!.CancelAfter(timeout);
-                    if (pts + TimeSpan.FromTicks(1) < target || pts < ordered[index].Time && index > start)
+                    if (!substitute && (pts + TimeSpan.FromTicks(1) < target || pts < ordered[index].Time && index > start))
                         return false;
 
                     BgraFrame? source = null;
                     var gpuPrepared = false;
-                    while (index < end && (pts >= ordered[index].Time || index == start))
+                    var first = index;
+                    while (index < end && (pts >= ordered[index].Time || index == start || substitute && ordered[index].Time == ordered[first].Time))
                     {
                         var key = ordered[index++];
                         activeToken.ThrowIfCancellationRequested();
@@ -63,7 +64,24 @@ public sealed unsafe partial class VideoSession
                         accept(key, output);
                     }
                     return index == end;
-                });
+                }
+                while (index < end)
+                {
+                    try
+                    {
+                        Decode(pts => Consume(pts), identifyInvalidPackets: true);
+                        break;
+                    }
+                    catch (InvalidVideoPacket)
+                    {
+                        var requested = ordered[index].Time;
+                        RecoverThumbnail(requested, pts =>
+                        {
+                            Consume(pts, substitute: true);
+                            recovered?.Invoke(requested, pts);
+                        });
+                    }
+                }
                 // A container can report a duration beyond its last video PTS.
                 if (index < end)
                 {
@@ -89,6 +107,31 @@ public sealed unsafe partial class VideoSession
         finally { upload?.Dispose(); }
     }), token);
 
+    private void RecoverThumbnail(TimeSpan requested, Action<TimeSpan> accept)
+    {
+        // Seek independently so a damaged GOP cannot poison subsequent decode attempts.
+        foreach (var offset in new[] { 2, 0, -2, 4, -4, 8, -8, 12, -12 })
+        {
+            activeToken.ThrowIfCancellationRequested();
+            Seek(requested + TimeSpan.FromSeconds(offset));
+            var found = false;
+            try
+            {
+                Decode(pts =>
+                {
+                    if ((pts - requested).Duration() <= TimeSpan.FromSeconds(12))
+                    {
+                        accept(pts);
+                        found = true;
+                    }
+                    return true;
+                }, identifyInvalidPackets: true);
+            }
+            catch (InvalidVideoPacket) { continue; }
+            if (found) return;
+        }
+        throw new InvalidDataException($"No decodable frame within 12 seconds of {requested}.");
+    }
     private BgraFrame RenderThumbnailSurface(VrTransform transform, int width, int height)
     {
         if (Backend == DecodeBackend.Nvdec) return nativeRenderer!.Render(transform, width, height);
