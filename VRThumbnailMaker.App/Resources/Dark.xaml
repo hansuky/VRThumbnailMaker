@@ -75,7 +75,7 @@
         <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
         <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
         <Setter Property="Padding" Value="11,5"/>
-        <Setter Property="Margin" Value="0,0,6,0"/>
+        <Setter Property="Margin" Value="4,3"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
@@ -230,13 +230,18 @@
                                 </ControlTemplate>
                             </ToggleButton.Template>
                         </ToggleButton>
-                        <ContentPresenter IsHitTestVisible="False" Margin="6,0,22,0" VerticalAlignment="Center" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"/>
+                        <TextBox x:Name="PART_EditableTextBox" Visibility="Collapsed" Margin="2,1,22,1" BorderThickness="0" IsReadOnly="{TemplateBinding IsReadOnly}"/>
+                        <ContentPresenter x:Name="ChoiceLabel" IsHitTestVisible="False" Margin="6,0,22,0" VerticalAlignment="Center" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"/>
                         <Popup x:Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}">
                             <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
                                 <ScrollViewer MaxHeight="250"><ItemsPresenter/></ScrollViewer>
                             </Border>
                         </Popup>
                     </Grid>
+                    <ControlTemplate.Triggers><Trigger Property="IsEditable" Value="True">
+                        <Setter TargetName="ChoiceLabel" Property="Visibility" Value="Collapsed"/>
+                        <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/>
+                    </Trigger></ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -487,5 +492,9 @@
                 </ControlTemplate.Triggers>
             </ControlTemplate></Setter.Value>
         </Setter>
+    </Style>
+    <Style TargetType="ContextMenu" BasedOn="{StaticResource PresetMenu}">
+        <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+        <Setter Property="ItemContainerStyle" Value="{StaticResource PresetMenuAction}"/>
     </Style>
 </ResourceDictionary>

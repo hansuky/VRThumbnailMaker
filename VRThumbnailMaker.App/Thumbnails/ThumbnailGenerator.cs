@@ -374,7 +374,7 @@ internal sealed class ThumbnailGenerator
         return null;
     }
 
-    private static bool IsExistingOutput(string path, ThumbnailOptions options)
+    internal static bool IsExistingOutput(string path, ThumbnailOptions options)
     {
         FileAttributes attributes;
         try { attributes = File.GetAttributes(path); }
@@ -429,7 +429,7 @@ internal sealed class ThumbnailGenerator
         return animation && frames;
     }
 
-    private static bool IsGeneratedMp4(Stream file)
+    internal static bool IsGeneratedMp4(Stream file)
     {
         Span<byte> header = stackalloc byte[8];
         var branded = false;

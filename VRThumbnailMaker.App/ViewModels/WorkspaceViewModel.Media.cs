@@ -109,6 +109,7 @@ public sealed partial class WorkspaceViewModel
         renderRequest?.Cancel();
         currentFrame = null;
         OnPropertyChanged(nameof(ViewportTransform));
+        OnPropertyChanged(nameof(EyeResolution));
         SourceFrame = null;
         ProjectedFrame = null;
         DecoderStatus = "—";
@@ -150,6 +151,7 @@ public sealed partial class WorkspaceViewModel
             if (token.IsCancellationRequested || closed || item != SelectedMedia) return;
             currentFrame = result;
             OnPropertyChanged(nameof(ViewportTransform));
+            OnPropertyChanged(nameof(EyeResolution));
             OnPropertyChanged(nameof(SourceHeading));
             SourceFrame = ToBitmap(result.Frame);
             var stream = result.Metadata.Video;
@@ -157,7 +159,8 @@ public sealed partial class WorkspaceViewModel
             item.SetVideoDetails($"{summary} · {stream.FramesPerSecond:0.##} fps · {result.Metadata.FileSize / 1048576d:N1} MiB");
             var audio = result.Metadata.Streams.Where(value => value.Kind == "AUDIO")
                 .Select(value => $"{value.Codec} {value.Channels}ch {value.SampleRate:N0} Hz");
-            MediaDetails = $"{summary} · {result.Metadata.FileSize / (1024d * 1024):N1} MiB\n" +
+            var tier = MediaItem.ResolutionTier(stream.Width, stream.Height);
+            MediaDetails = (tier.Length > 0 ? tier + " · " : "") + $"{summary} · {result.Metadata.FileSize / (1024d * 1024):N1} MiB\n" +
                 $"{stream.Profile ?? "—"} · {stream.FramesPerSecond:0.##} fps · {stream.PixelFormat ?? "—"} · {result.Metadata.BitRate / 1000:N0} kb/s\n" +
                 $"Color {stream.ColorSpace ?? "—"} / {stream.ColorRange ?? "—"} · Rotation {stream.Rotation?.ToString("0.##") ?? "—"}\n" +
                 $"Audio · {string.Join(", ", audio.DefaultIfEmpty("—"))}";
@@ -219,6 +222,20 @@ public sealed partial class WorkspaceViewModel
         finally
         {
             if (ReferenceEquals(renderRequest, request)) renderRequest = null;
+        }
+    }
+
+    public string EyeResolution
+    {
+        get
+        {
+            if (currentFrame?.Metadata.Video is not { } stream) return "";
+            return ViewportTransform.Mapping?.Layout switch
+            {
+                StereoLayout.SideBySide => Localization.UiLanguage.Format("SBS · per eye {0} × {1} px", stream.Width / 2, stream.Height),
+                StereoLayout.TopBottom => Localization.UiLanguage.Format("Top-bottom · per eye {0} × {1} px", stream.Width, stream.Height / 2),
+                _ => ""
+            };
         }
     }
 
@@ -340,6 +357,14 @@ public sealed partial class WorkspaceViewModel
     internal async Task CloseMediaAsync()
     {
         closed = true;
+        catalogRequest?.Cancel();
+        await catalogTask;
+        if (catalogLoaded)
+        {
+            try { await SaveCatalogAsync(); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { AddLog("Error", "File organizer", error.Message); }
+        }
+        libraryWatcher?.Dispose();
         outputLookup?.Cancel();
         snapshotRestore?.Cancel();
         thumbnailPreviewRequest?.Cancel();

@@ -6,6 +6,20 @@
         Title="VR Thumbnail Maker" Width="1420" Height="850" MinWidth="920" MinHeight="620"
         WindowStartupLocation="CenterScreen" Icon="Assets/App.ico">
     <Window.Resources>
+<DataTemplate x:Key="OrganizerInspector"><StackPanel Margin="12" IsEnabled="{Binding CatalogEditable}">
+<TextBlock Text="{loc:Loc Key='Batch edit'}" Style="{StaticResource Heading}"/>
+<StackPanel Orientation="Horizontal"><TextBlock Text="{loc:Loc Key='Selected files'}" Style="{StaticResource Muted}" Margin="0,0,6,0"/><TextBlock Text="{Binding CatalogSelection.Count}" FontWeight="SemiBold"/></StackPanel>
+<TextBlock Margin="0,10,0,4" Text="{loc:Loc Key='Company / series code'}"/><ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding CodeChoices}" Text="{Binding EditCode, UpdateSourceTrigger=PropertyChanged}"/><TextBlock Margin="0,10,0,4" Text="{loc:Loc Key='Product number'}"/><TextBox Text="{Binding EditNumber, UpdateSourceTrigger=PropertyChanged}"/><TextBlock Margin="0,10,0,4" Text="{loc:Loc Key='Actor'}"/><ComboBox IsEditable="True" IsTextSearchEnabled="False" IsSynchronizedWithCurrentItem="False" ItemsSource="{Binding ActorCandidates}" TextSearch.TextPath="Name" Text="{Binding EditActor, UpdateSourceTrigger=PropertyChanged}">
+    <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}"/></DataTemplate></ComboBox.ItemTemplate>
+    <ComboBox.GroupStyle><GroupStyle><GroupStyle.HeaderTemplate><DataTemplate><TextBlock Text="{loc:Loc Path=Name}" Style="{StaticResource Muted}" Margin="6,4"/></DataTemplate></GroupStyle.HeaderTemplate></GroupStyle></ComboBox.GroupStyle>
+</ComboBox>
+<TextBlock Margin="0,10,0,4" Text="{loc:Loc Key='Part'}"/><ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding PartChoices}" Text="{Binding EditPart, UpdateSourceTrigger=PropertyChanged}"/>
+<WrapPanel Margin="0,5,0,4"><Button Content="{loc:Loc Key='Update draft'}" Command="{Binding EditCatalogCommand}" CommandParameter="fields"/><Button Content="{loc:Loc Key='Assign A, B, C'}" Command="{Binding EditCatalogCommand}" CommandParameter="sequence"/></WrapPanel>
+<Expander Margin="0,4,0,2" Header="{loc:Loc Key='Ignore filename prefix'}"><StackPanel><ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding PrefixChoices}" Text="{Binding EditPrefix, UpdateSourceTrigger=PropertyChanged}"/><Button Content="{loc:Loc Key='Remember prefix'}" Command="{Binding EditCatalogCommand}" CommandParameter="prefix"/></StackPanel></Expander>
+<Expander Margin="0,4,0,2" Header="{loc:Loc Key='Actor aliases'}"><StackPanel><TextBlock Margin="0,10,0,4" Text="{loc:Loc Key='Alias for the entered actor'}"/><TextBox Text="{Binding ActorAlias, UpdateSourceTrigger=PropertyChanged}"/><Button Content="{loc:Loc Key='Update draft'}" Command="{Binding EditCatalogCommand}" CommandParameter="fields"/></StackPanel></Expander>
+<TextBlock Margin="0,10,0,4" Text="{loc:Loc Key='Tags'}"/><ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding TagChoices}" Text="{Binding EditTag, UpdateSourceTrigger=PropertyChanged}"/><WrapPanel Margin="0,5,0,4"><Button Content="{loc:Loc Key='Add tag'}" Command="{Binding EditCatalogCommand}" CommandParameter="addTag"/><Button Content="{loc:Loc Key='Remove tag'}" Command="{Binding EditCatalogCommand}" CommandParameter="removeTag"/></WrapPanel>
+<Expander Margin="0,4,0,2" Header="{loc:Loc Key='Filename tag'}"><StackPanel><TextBlock Margin="0,10,0,4" Text="{loc:Loc Key='Include this tag when present'}"/><TextBox Text="{Binding Catalog.TagSuffix, UpdateSourceTrigger=PropertyChanged}"/><Button Content="{loc:Loc Key='Save naming rule'}" Command="{Binding EditCatalogCommand}" CommandParameter="rule"/></StackPanel></Expander>
+</StackPanel></DataTemplate>
 <DataTemplate x:Key="PresetInspector0"><StackPanel Margin="11"><TextBlock Text="{loc:Loc Key='VR Correction'}" Style="{StaticResource Heading}"/>
                                     <TextBlock Text="{loc:Loc Key='VR Presets'}" Style="{StaticResource Heading}"/>
                                     <ComboBox ItemsSource="{Binding VrPresets}" SelectedItem="{Binding SelectedVrPreset}"
@@ -26,6 +40,9 @@
                                     <TextBlock Text="{loc:Loc Path=PresetStatus}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6"/>
                                     <Separator Margin="0,4,0,8"/>
                                     <TextBlock Text="{loc:Loc Path=VideoProcessingStatus}" Style="{StaticResource Muted}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding EyeResolution}"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Muted}"><Style.Triggers>
+                                        <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+                                    </Style.Triggers></Style></TextBlock.Style></TextBlock>
                                     <TextBlock Text="{Binding MediaDetails}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                                     <ContentControl Content="{Binding Correction}" ContentTemplate="{StaticResource VrFields}" Margin="0,13,0,3"/>
                                     <CheckBox Content="{loc:Loc Key='Projection guides'}" IsChecked="{Binding ShowProjectionGuides}"
@@ -39,7 +56,7 @@
                                     <Button Content="{loc:Loc Key='Reset'}" Command="{Binding ResetVrCommand}" Margin="0,9,0,13" ToolTip="{loc:Loc Key='Help.Reset'}" ToolTipService.ShowOnDisabled="True"/>
                                     <TextBlock Text="{loc:Loc Key='Apply Settings'}" Style="{StaticResource Heading}"/>
                                     <ComboBox ItemsSource="{Binding Scopes}" SelectedItem="{Binding Scope}" Margin="0,0,0,7" ToolTip="{loc:Loc Key='Help.Scope'}" ToolTipService.ShowOnDisabled="True"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{loc:Loc}"/></DataTemplate></ComboBox.ItemTemplate></ComboBox>
-                                    <Button Content="{loc:Loc Key='Apply to Scope'}" Style="{StaticResource Primary}" Command="{Binding ApplyVrCommand}" CommandParameter="{Binding Selection}" Margin="0" ToolTip="{loc:Loc Key='Help.ApplyToScope'}" ToolTipService.ShowOnDisabled="True"/></StackPanel></DataTemplate>
+                                    <Button Content="{loc:Loc Key='Apply to Scope'}" Style="{StaticResource Primary}" Command="{Binding ApplyVrCommand}" CommandParameter="{Binding Selection}" Margin="0,5,0,3" ToolTip="{loc:Loc Key='Help.ApplyToScope'}" ToolTipService.ShowOnDisabled="True"/></StackPanel></DataTemplate>
 <DataTemplate x:Key="PresetInspector1"><StackPanel Margin="11"><TextBlock Text="{loc:Loc Key='Output Settings'}" Style="{StaticResource Heading}"/>
                                     <TextBlock Text="{loc:Loc Key='Output Presets'}" Style="{StaticResource Heading}"/>
                                     <ComboBox ItemsSource="{Binding OutputPresets}" SelectedItem="{Binding SelectedOutputPreset}"
@@ -138,7 +155,8 @@
                 <ColumnDefinition Width="5"/>
                 <ColumnDefinition x:Name="InspectorColumn" Width="285" MinWidth="205"/>
             </Grid.ColumnDefinitions>
-            <DockPanel x:Name="LibraryPane" Background="{StaticResource PanelBrush}">
+            <Grid x:Name="LibraryPane" Background="{StaticResource PanelBrush}">
+<DockPanel><DockPanel.Style><Style TargetType="DockPanel"><Style.Triggers><DataTrigger Binding="{Binding Tab}" Value="4"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></DockPanel.Style>
                 <DockPanel DockPanel.Dock="Top" Margin="8,5">
                     <Button DockPanel.Dock="Right" Content="‹" Click="ToggleLibrary" ToolTip="{loc:Loc Key='Collapse library'}"/>
                     <TextBlock Text="{loc:Loc Key='Media Library'}" FontWeight="SemiBold" FontSize="14"/>
@@ -164,6 +182,7 @@
                         <ListBox x:Name="MediaList" ItemsSource="{Binding MediaView}" SelectedItem="{Binding SelectedMedia}" SelectionMode="Extended" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                             <ListBox.ContextMenu>
                                 <ContextMenu DataContext="{Binding PlacementTarget, RelativeSource={RelativeSource Self}}">
+                                    <MenuItem Header="{loc:Loc Key='Rename video and outputs'}" Click="RenameLibraryVideo"/>
                                     <MenuItem Header="{loc:Loc Key='Add selected to queue'}" Command="{Binding DataContext.AddToQueueCommand}" CommandParameter="{Binding SelectedItems}" ToolTip="{loc:Loc Key='Help.AddSelectedToQueue'}" ToolTipService.ShowOnDisabled="True"/>
                                 </ContextMenu>
                             </ListBox.ContextMenu>
@@ -172,7 +191,7 @@
                                     <c:PreviewSurface DockPanel.Dock="Left" Width="49" Height="34" Margin="0,0,7,0" Frame="{Binding Thumbnail}"/>
                                     <StackPanel>
                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}"/>
-                                        <TextBlock Text="{loc:Loc Path=Details}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{loc:Loc Path=Details}" ToolTip="{loc:Loc Path=Details}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
                                         <TextBlock Text="{loc:Loc Path=OutputStatus}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
                                     </StackPanel>
                                 </DockPanel>
@@ -181,6 +200,25 @@
                     </DockPanel>
                 </Grid>
             </DockPanel>
+            <DockPanel Margin="8"><DockPanel.Style><Style TargetType="DockPanel"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Tab}" Value="4"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></DockPanel.Style>
+<DockPanel DockPanel.Dock="Top"><Button DockPanel.Dock="Right" Content="‹" Click="ToggleLibrary"/><TextBlock Style="{StaticResource Heading}" Text="{loc:Loc Key='Storage locations'}"/></DockPanel>
+<Button DockPanel.Dock="Top" Content="{loc:Loc Key='Add folder'}" Click="AddOrganizerFolder" IsEnabled="{Binding CanRegisterLocations}"/>
+<Button DockPanel.Dock="Top" Content="{loc:Loc Key='All locations'}" Command="{Binding AllLocationsCommand}"/>
+<StackPanel DockPanel.Dock="Bottom" IsEnabled="{Binding CanEditLocation}"><TextBlock Margin="0,7,0,2" Text="{loc:Loc Key='Location name'}"/><TextBox Text="{Binding LocationLabel, UpdateSourceTrigger=PropertyChanged}"/><WrapPanel><Button Content="{loc:Loc Key='Save name'}" Command="{Binding SaveLocationLabelCommand}" /><Button Content="{loc:Loc Key='Unregister'}" Command="{Binding RemoveCatalogLocationCommand}" /></WrapPanel></StackPanel>
+<TreeView ItemsSource="{Binding CatalogFolders}" Background="{StaticResource PanelBrush}" BorderThickness="0"
+          SelectedItemChanged="CatalogFolderChanged" TreeViewItem.Expanded="CatalogFolderExpanded">
+    <TreeView.Resources><Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+        <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
+    </Style></TreeView.Resources>
+    <TreeView.ItemTemplate><HierarchicalDataTemplate ItemsSource="{Binding Children}">
+        <StackPanel Margin="2,4" ToolTip="{Binding Path}">
+            <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
+            <TextBlock Text="{Binding Path}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"
+                       Visibility="{Binding IsRoot,Converter={StaticResource VisibleIf}}"/>
+        </StackPanel>
+    </HierarchicalDataTemplate></TreeView.ItemTemplate>
+</TreeView>
+</DockPanel></Grid>
             <Button x:Name="ShowLibrary" Content="›" Click="ToggleLibrary" Visibility="Collapsed" VerticalAlignment="Top" Padding="4" Margin="1,4" ToolTip="{loc:Loc Key='Expand library'}"/>
             <GridSplitter x:Name="LibrarySplitter" Grid.Column="1" Width="5" HorizontalAlignment="Center" VerticalAlignment="Stretch"/>
             <TabControl Grid.Column="2" SelectedIndex="{Binding Tab}">
@@ -267,27 +305,52 @@
                             <DockPanel Margin="0,2,0,0">
                                 <Button DockPanel.Dock="Right" Content="{loc:Loc Key='Open folder'}" Command="{Binding OpenThumbnailFolderCommand}" ToolTip="{loc:Loc Key='Help.OpenThumbnailFolderCommand'}" ToolTipService.ShowOnDisabled="True"/>
                                 <Button DockPanel.Dock="Right" Content="{loc:Loc Key='Open file'}" Command="{Binding OpenThumbnailFileCommand}" ToolTip="{loc:Loc Key='Help.OpenFile'}" ToolTipService.ShowOnDisabled="True"/>
+                                <Button DockPanel.Dock="Right" Command="{Binding ToggleSavedGalleryCommand}">
+                                    <Button.Style><Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                        <Setter Property="Content" Value="{loc:Loc Key='View all outputs'}"/>
+                                        <Style.Triggers><DataTrigger Binding="{Binding ShowSavedGallery}" Value="True">
+                                            <Setter Property="Content" Value="{loc:Loc Key='Back to layout'}"/>
+                                        </DataTrigger></Style.Triggers>
+                                    </Style></Button.Style>
+                                </Button>
                                 <ComboBox ItemsSource="{Binding GeneratedFiles}" SelectedItem="{Binding SelectedGeneratedFile}" AutomationProperties.Name="{loc:Loc Key='Generated outputs'}" ToolTip="{loc:Loc Key='Help.SelectedGeneratedFile'}" ToolTipService.ShowOnDisabled="True"/>
                             </DockPanel>
                         </StackPanel>
-                        <c:PreviewSurface Frame="{Binding OutputImage}" Output="{Binding CurrentOutput}" ToolTip="{loc:Loc Key='Inspect preview with wheel, drag to pan, double-click to fit.'}"/>
+                        <Grid>
+                            <c:PreviewSurface Frame="{Binding OutputImage}" Output="{Binding CurrentOutput}" ToolTip="{loc:Loc Key='Inspect preview with wheel, drag to pan, double-click to fit.'}">
+                                <c:PreviewSurface.Style><Style TargetType="c:PreviewSurface"><Style.Triggers>
+                                    <DataTrigger Binding="{Binding ShowSavedGallery}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                </Style.Triggers></Style></c:PreviewSurface.Style>
+                            </c:PreviewSurface>
+                            <ScrollViewer Visibility="{Binding ShowSavedGallery, Converter={StaticResource VisibleIf}}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl ItemsSource="{Binding GeneratedFiles}">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate>
+                                        <UniformGrid><UniformGrid.Style><Style TargetType="UniformGrid">
+                                            <Setter Property="Columns" Value="2"/>
+                                            <Style.Triggers><DataTrigger Binding="{Binding GeneratedFiles.Count}" Value="1"><Setter Property="Columns" Value="1"/></DataTrigger></Style.Triggers>
+                                        </Style></UniformGrid.Style></UniformGrid>
+                                    </ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate><DataTemplate><c:SavedOutputPanel/></DataTemplate></ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Grid>
                     </DockPanel>
                 </TabItem>
                 <TabItem Header="{loc:Loc Key='Queue'}">
                     <DockPanel Margin="8">
                         <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                            <Button Content="{loc:Loc Key='▶ Start'}" Command="{Binding StartQueueCommand}" IsEnabled="{Binding QueueReady}" ToolTip="{loc:Loc Key='Help.StartQueue'}"/>
-                            <Button Content="{loc:Loc Key='Ⅱ Pause'}" Command="{Binding PauseQueueCommand}" IsEnabled="{Binding QueueBusy}" ToolTip="{loc:Loc Key='Help.PauseQueue'}"/>
-                            <Button Content="{loc:Loc Key='Resume'}" Command="{Binding StartQueueCommand}" ToolTip="{loc:Loc Key='Help.StartQueue'}"/>
-                            <Button Content="{loc:Loc Key='Cancel all'}" Command="{Binding CancelQueueCommand}" CommandParameter="all" ToolTip="{loc:Loc Key='Help.CancelAll'}"/>
-                            <Button Content="{loc:Loc Key='Cancel selected job'}" Command="{Binding CancelQueueCommand}" CommandParameter="selected" ToolTip="{loc:Loc Key='Help.CancelSelectedJob'}"/>
-                            <Button Content="{loc:Loc Key='Remove'}" Command="{Binding RemoveJobCommand}" ToolTip="{loc:Loc Key='Help.Remove'}"/>
-                            <Button Content="{loc:Loc Key='Retry'}" Command="{Binding RetryQueueCommand}" CommandParameter="job" ToolTip="{loc:Loc Key='Help.RetryQueue'}"/>
-                            <Button Content="{loc:Loc Key='Clear finished'}" Command="{Binding ClearQueueCommand}" ToolTip="{loc:Loc Key='Help.ClearQueue'}"/>
-                            <Button Content="↑" Command="{Binding MoveQueueCommand}" CommandParameter="up" ToolTip="{loc:Loc Key='Help.MoveQueueUp'}"/>
-                            <Button Content="↓" Command="{Binding MoveQueueCommand}" CommandParameter="down" ToolTip="{loc:Loc Key='Help.MoveQueueDown'}"/>
-                            <TextBlock Text="{loc:Loc Key='Concurrent jobs'}" Margin="7,0"/>
-                            <c:RangeEditor Width="140" Margin="0,0,6,0" AutomationProperties.Name="{loc:Loc Key='Concurrent jobs'}" Minimum="1" Maximum="8" Value="{Binding Settings.Concurrency}" ToolTip="{loc:Loc Key='Help.Settings.Concurrency'}" ToolTipService.ShowOnDisabled="True"/>
+                            <Button Content="{Binding QueueAction}" Command="{Binding StartQueueCommand}" IsEnabled="{Binding CanRunQueue}" Style="{StaticResource Primary}"/>
+                            <Button Content="{Binding RetryAction}" Command="{Binding StartQueueCommand}" CommandParameter="failed" Visibility="{Binding ShowRetry, Converter={StaticResource VisibleIf}}"/>
+                            <CheckBox Content="{loc:Loc Key='Include failed outputs on resume'}" IsChecked="{Binding IncludeFailedOnResume}" Visibility="{Binding ShowResumeOptions, Converter={StaticResource VisibleIf}}" VerticalAlignment="Center" Margin="4,0"/>
+                            <TextBlock Text="{Binding QueueActivity}" VerticalAlignment="Center" Margin="8,0"/>
+                            <Button Content="⋯" Click="OpenPresetMenu" AutomationProperties.Name="{loc:Loc Key='Queue actions'}">
+                                <Button.ContextMenu>
+                                    <ContextMenu Style="{StaticResource PresetMenu}" ItemContainerStyle="{StaticResource PresetMenuAction}" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                        <MenuItem Header="{loc:Loc Key='Clear finished'}" Command="{Binding ClearQueueCommand}"/>
+                                        <MenuItem Header="{loc:Loc Key='Cancel all'}" Command="{Binding CancelQueueCommand}" CommandParameter="all"/>
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
                         </WrapPanel>
                                                 <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                             <WrapPanel>
@@ -300,8 +363,9 @@
                         </StackPanel>
                         <ListBox ItemsSource="{Binding Jobs}" SelectedItem="{Binding SelectedJob}" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True">
                             <ListBox.ItemTemplate><DataTemplate>
-                                <Expander IsExpanded="True" Foreground="{StaticResource TextBrush}" Margin="2,4">
+                                <Expander IsExpanded="True" Foreground="{StaticResource TextBrush}" Margin="2,4" ContextMenuOpening="QueueRowContextOpening">
                                     <Expander.Header><StackPanel Orientation="Horizontal">
+                                        <Button Content="⋯" Click="OpenQueueRowMenu" AutomationProperties.Name="{loc:Loc Key='Job actions'}" Margin="0,0,6,0"/>
                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,13,0"/>
                                         <TextBlock Text="{loc:Loc Path=Status}" Style="{StaticResource Muted}"/>
                                     </StackPanel></Expander.Header>
@@ -341,6 +405,71 @@
                         </ListView>
                     </DockPanel>
                 </TabItem>
+                <TabItem Header="{loc:Loc Key='File organizer'}"><DockPanel Margin="8">
+                    <StackPanel DockPanel.Dock="Top" Margin="2,0,2,8">
+                        <Grid Margin="2,2,2,5">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="126"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <ComboBox ItemsSource="{Binding CatalogFilters}" SelectedItem="{Binding CatalogFilter}">
+                                <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{loc:Loc}"/></DataTemplate></ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <Grid Grid.Column="2">
+                                <TextBox x:Name="OrganizerSearch" Text="{Binding CatalogQuery, UpdateSourceTrigger=PropertyChanged}" ToolTip="{loc:Loc Key='Search filename, actor or tag'}"/>
+                                <TextBlock Text="{loc:Loc Key='Search filename, actor or tag'}" IsHitTestVisible="False" Margin="7,0">
+                                    <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=OrganizerSearch}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                                    </Style></TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+                        </Grid>
+                        <WrapPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,10,0">
+                                <Button Content="{loc:Loc Key='Refresh'}" Command="{Binding RefreshCatalogFilesCommand}" IsEnabled="{Binding CatalogEditable}"/>
+                                <Button Content="{loc:Loc Key='Stop'}" Command="{Binding StopCatalogCommand}" Visibility="{Binding CatalogBusy, Converter={StaticResource VisibleIf}}"/>
+                            </StackPanel>
+                            <WrapPanel>
+                                <Button Content="{loc:Loc Key='Related files'}" Command="{Binding ShowRelatedCommand}"/>
+                                <Button Content="{loc:Loc Key='Compare selected'}" Command="{Binding CompareCatalogCommand}"/>
+                            </WrapPanel>
+                        </WrapPanel>
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Margin="2,10,2,2">
+                        <TextBlock Text="{Binding CatalogStatus}" TextWrapping="Wrap" Style="{StaticResource Muted}"/>
+                        <DockPanel Margin="0,4,0,5">
+                            <Button DockPanel.Dock="Right" Content="{Binding RenameButtonText}" Command="{Binding ReviewCatalogCommand}" IsEnabled="{Binding CatalogEditable}" Style="{StaticResource Primary}"/>
+                            <TextBlock Text="{loc:Loc Key='Planned filenames'}" FontWeight="Bold"/>
+                        </DockPanel>
+                        <TextBlock Text="{Binding RenameSummary}" Margin="2,0,0,5" Style="{StaticResource Muted}"/>
+                        <ListBox MaxHeight="85" ItemsSource="{Binding CatalogPreview}"><ListBox.ItemTemplate><DataTemplate><TextBlock ToolTip="{Binding Path}"><Run Text="{Binding Name,Mode=OneWay}"/><Run Text=" → "/><Run Text="{Binding Proposed,Mode=OneWay}"/></TextBlock></DataTemplate></ListBox.ItemTemplate></ListBox></StackPanel>
+<ListView x:Name="OrganizerList" ItemsSource="{Binding CatalogView}" GridViewColumnHeader.Click="SortOrganizerColumn" SelectionMode="Extended" SelectionChanged="OrganizerSelectionChanged" ItemContainerStyle="{StaticResource DarkGridViewRow}" Background="{StaticResource PanelBrush}" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Recycling">
+<ListView.GroupStyle><GroupStyle><GroupStyle.HeaderTemplate><DataTemplate><TextBlock Text="{Binding Name}" Margin="4,6" FontWeight="Bold"/></DataTemplate></GroupStyle.HeaderTemplate></GroupStyle></ListView.GroupStyle>
+<ListView.View><GridView><GridView.ColumnHeaderTemplate><DataTemplate><StackPanel Orientation="Horizontal"><TextBlock Text="{Binding}"/><TextBlock Foreground="{StaticResource FocusBrush}" Text="{Binding (AutomationProperties.ItemStatus), RelativeSource={RelativeSource AncestorType=GridViewColumnHeader}}"/></StackPanel></DataTemplate></GridView.ColumnHeaderTemplate><GridViewColumn Width="35" Header="Selection"><GridViewColumn.HeaderTemplate><DataTemplate>
+    <CheckBox Margin="0" Click="ToggleOrganizerSelection" IsChecked="{Binding DataContext.VisibleSelectionState,RelativeSource={RelativeSource AncestorType=ListView},Mode=OneWay}"
+              IsEnabled="{Binding DataContext.HasVisibleCatalogFiles,RelativeSource={RelativeSource AncestorType=ListView}}"
+              ToolTip="{loc:Loc Key='Select or clear all visible files'}" AutomationProperties.Name="{loc:Loc Key='Select or clear all visible files'}"/>
+</DataTemplate></GridViewColumn.HeaderTemplate><GridViewColumn.CellTemplate><DataTemplate><CheckBox Focusable="False" Click="OrganizerCheck" IsChecked="{Binding IsSelected,RelativeSource={RelativeSource AncestorType=ListViewItem},Mode=OneWay}"/></DataTemplate></GridViewColumn.CellTemplate></GridViewColumn>
+<GridViewColumn Width="115" DisplayMemberBinding="{Binding Product}"><GridViewColumn.Header><GridViewColumnHeader Tag="Product" Content="{loc:Loc Key='Product code'}"/></GridViewColumn.Header></GridViewColumn>
+<GridViewColumn Width="175" DisplayMemberBinding="{Binding Name}"><GridViewColumn.Header><GridViewColumnHeader Tag="Name" Content="{loc:Loc Key='Current filename'}"/></GridViewColumn.Header></GridViewColumn>
+<GridViewColumn Width="92"><GridViewColumn.Header><GridViewColumnHeader Tag="NamingSortText" Content="{loc:Loc Key='Filename status'}"/></GridViewColumn.Header><GridViewColumn.CellTemplate><DataTemplate>
+    <TextBlock Text="{loc:Loc Path=NamingState}"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Muted}"><Style.Triggers>
+        <DataTrigger Binding="{Binding NamingState}" Value="Name already applied"><Setter Property="Foreground" Value="#8ADAB5"/></DataTrigger>
+        <DataTrigger Binding="{Binding NamingState}" Value="Rename pending"><Setter Property="Foreground" Value="#9DCDFF"/></DataTrigger>
+    </Style.Triggers></Style></TextBlock.Style></TextBlock>
+</DataTemplate></GridViewColumn.CellTemplate></GridViewColumn>
+<GridViewColumn Width="100" DisplayMemberBinding="{Binding Location}"><GridViewColumn.Header><GridViewColumnHeader Tag="Location" Content="{loc:Loc Key='Location'}"/></GridViewColumn.Header></GridViewColumn>
+<GridViewColumn Width="44" DisplayMemberBinding="{Binding Part}"><GridViewColumn.Header><GridViewColumnHeader Tag="Part" Content="{loc:Loc Key='Part'}"/></GridViewColumn.Header></GridViewColumn>
+<GridViewColumn Width="65" DisplayMemberBinding="{Binding Resolution}"><GridViewColumn.Header><GridViewColumnHeader Tag="LongEdge" Content="{loc:Loc Key='Resolution'}"/></GridViewColumn.Header></GridViewColumn>
+<GridViewColumn Width="75" DisplayMemberBinding="{Binding Actor}"><GridViewColumn.Header><GridViewColumnHeader Tag="Actor" Content="{loc:Loc Key='Actor'}"/></GridViewColumn.Header></GridViewColumn>
+<GridViewColumn Width="125"><GridViewColumn.Header><GridViewColumnHeader Tag="StatusSortText" Content="{loc:Loc Key='Status'}"/></GridViewColumn.Header><GridViewColumn.CellTemplate><DataTemplate><TextBlock Text="{loc:Loc Path=State}" ToolTip="{Binding Path}"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Muted}"><Style.Triggers>
+<DataTrigger Binding="{Binding Duplicate}" Value="True"><Setter Property="Foreground" Value="#F2C982"/></DataTrigger>
+<DataTrigger Binding="{Binding Identical}" Value="True"><Setter Property="Foreground" Value="#8ADAB5"/></DataTrigger>
+<DataTrigger Binding="{Binding Conflict}" Value="True"><Setter Property="Foreground" Value="#FFA3A3"/></DataTrigger>
+</Style.Triggers></Style></TextBlock.Style></TextBlock></DataTemplate></GridViewColumn.CellTemplate></GridViewColumn>
+<GridViewColumn Width="90" DisplayMemberBinding="{Binding Tags}"><GridViewColumn.Header><GridViewColumnHeader Tag="Tags" Content="{loc:Loc Key='Tags'}"/></GridViewColumn.Header></GridViewColumn>
+<GridViewColumn Width="115" DisplayMemberBinding="{Binding Dimensions}"><GridViewColumn.Header><GridViewColumnHeader Tag="Width" Content="{loc:Loc Key='Dimensions'}"/></GridViewColumn.Header></GridViewColumn>
+<GridViewColumn Width="95" DisplayMemberBinding="{Binding DurationText}"><GridViewColumn.Header><GridViewColumnHeader Tag="Seconds" Content="{loc:Loc Key='Duration'}"/></GridViewColumn.Header></GridViewColumn>
+<GridViewColumn Width="115" DisplayMemberBinding="{Binding SizeText}"><GridViewColumn.Header><GridViewColumnHeader Tag="Size" Content="{loc:Loc Key='File size'}"/></GridViewColumn.Header></GridViewColumn></GridView></ListView.View>
+</ListView></DockPanel></TabItem>
             </TabControl>
             <GridSplitter x:Name="InspectorSplitter" Grid.Column="3" Width="5" HorizontalAlignment="Center" VerticalAlignment="Stretch"/>
             <DockPanel x:Name="InspectorPane" Grid.Column="4" Background="{StaticResource PanelBrush}">
@@ -352,6 +481,7 @@
                     <ContentControl Content="{Binding}">
                         <ContentControl.Style><Style TargetType="ContentControl">
                             <Style.Triggers>
+                                <DataTrigger Binding="{Binding Tab}" Value="4"><Setter Property="ContentTemplate" Value="{StaticResource OrganizerInspector}"/></DataTrigger>
                                 <DataTrigger Binding="{Binding Tab}" Value="0"><Setter Property="ContentTemplate" Value="{StaticResource PresetInspector0}"/></DataTrigger>
                                 <DataTrigger Binding="{Binding Tab}" Value="1"><Setter Property="ContentTemplate" Value="{StaticResource PresetInspector1}"/></DataTrigger>
                                 <DataTrigger Binding="{Binding Tab}" Value="2"><Setter Property="ContentTemplate"><Setter.Value><DataTemplate><StackPanel Margin="11"><TextBlock Text="{loc:Loc Key='Job Details'}" Style="{StaticResource Heading}"/>

@@ -18,7 +18,8 @@ public sealed partial class WorkspaceViewModel
     private CancellationTokenSource? thumbnailPreviewRequest;
     private CancellationTokenSource? snapshotRestore;
     private (string Path, string Type)? activePreviewKey;
-    private bool ViewingActivePreview => Tab == 1 && activePreviewKey is { } key &&
+    [ObservableProperty] private bool showSavedGallery;
+    private bool ViewingActivePreview => !ShowSavedGallery && Tab == 1 && activePreviewKey is { } key &&
         SelectedMedia?.Path == key.Path && CurrentOutput.Type == key.Type;
     [ObservableProperty] private bool previewRunning;
     [ObservableProperty] private string previewJobName = "";
@@ -41,6 +42,7 @@ public sealed partial class WorkspaceViewModel
     [ObservableProperty] private IReadOnlyList<string> generatedFiles = [];
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(OpenThumbnailFileCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ToggleSavedGalleryCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenThumbnailFolderCommand))]
     private string? selectedGeneratedFile;
     private readonly Dictionary<string, HashSet<string>> savedOutputPaths = new(StringComparer.OrdinalIgnoreCase);
@@ -61,6 +63,7 @@ public sealed partial class WorkspaceViewModel
         var media = SelectedMedia;
         if (listedSource != media?.Path)
         {
+            ShowSavedGallery = false;
             listedSource = media?.Path;
             SelectedGeneratedFile = null;
             GeneratedFiles = [];
@@ -90,7 +93,8 @@ public sealed partial class WorkspaceViewModel
             }).ToArray(), request.Token);
             if (request.IsCancellationRequested || closed) return;
             var preferred = SelectedGeneratedFile;
-            GeneratedFiles = files;
+            if (!GeneratedFiles.SequenceEqual(files, StringComparer.OrdinalIgnoreCase)) GeneratedFiles = files;
+            if (files.Length == 0) ShowSavedGallery = false;
             SelectedGeneratedFile = files.Contains(preferred, StringComparer.OrdinalIgnoreCase) ? preferred : files.FirstOrDefault();
             ExistingOutputStatus = files.Length == 0 ? "No matching files found" : "";
         }
@@ -103,6 +107,7 @@ public sealed partial class WorkspaceViewModel
 
     partial void OnTabChanged(int value)
     {
+        if (value == 4) _ = OpenOrganizerAsync();
         RefreshExistingOutputs();
         if (value == 1)
         {
@@ -230,6 +235,7 @@ public sealed partial class WorkspaceViewModel
 
     private async void InvalidateThumbnailPreview()
     {
+
         snapshotRestore?.Cancel();
         outputTimer?.Stop();
         if (Tab != 1 || closed) return;
@@ -288,8 +294,10 @@ public sealed partial class WorkspaceViewModel
     private async Task PlayOutputAsync()
     {
         if (SelectedMedia is not { } selected || OutputBusy || closed || Tab != 1) return;
+
         snapshotRestore?.Cancel();
         outputTimer?.Stop();
+        ShowSavedGallery = false;
         var key = (selected.Path, CurrentOutput.Type);
         using var request = new CancellationTokenSource();
         thumbnailPreviewRequest = request;
@@ -322,7 +330,7 @@ public sealed partial class WorkspaceViewModel
             if (generated.Positions.Count > 20) snapshot.Times += $"  … +{generated.Positions.Count - 20}";
             snapshot.Summary += "\n" + Localization.UiLanguage.Format("Preview cache {0:N2} MiB", snapshot.ByteLength / 1048576d);
             snapshots[key] = snapshot;
-            if (Tab != 1 || SelectedMedia?.Path != selected.Path || CurrentOutput.Type != key.Type) return;
+            if (!ViewingActivePreview) return;
             snapshotRestore?.Cancel();
             displayedSnapshot = snapshot;
             latestPreview = generated;
@@ -459,6 +467,14 @@ public sealed partial class WorkspaceViewModel
     }
 
     [RelayCommand] private void CancelThumbnailOutput() => thumbnailExportRequest?.Cancel();
+
+    [RelayCommand(CanExecute = nameof(CanOpenThumbnail))]
+    private void ToggleSavedGallery()
+    {
+        ShowSavedGallery = !ShowSavedGallery;
+        if (ShowSavedGallery) outputTimer?.Stop();
+        else InvalidateThumbnailPreview();
+    }
 
     [RelayCommand(CanExecute = nameof(CanOpenThumbnail))]
     private Task OpenThumbnailFileAsync() => OpenThumbnailPath(SelectedGeneratedFile);

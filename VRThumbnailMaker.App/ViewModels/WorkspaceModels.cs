@@ -29,10 +29,38 @@ public sealed partial class MediaItem(string path, string details, bool sample =
             Details = value;
     }
 
+    internal static string ResolutionTier(int width, int height)
+    {
+        if (width <= 0 || height <= 0) return "";
+        var longEdge = Math.Max(width, height);
+        return longEdge switch
+        {
+            11520 or 12288 => "12K",
+            9600 or 10240 => "10K",
+            7680 or 8192 => "8K",
+            6720 or 7168 => "7K",
+            6144 => "6K",
+            5760 => "5.7K",
+            5120 => "5K",
+            3840 or 4096 => "4K",
+            4320 when Math.Min(width, height) == 2160 => "4K",
+            2880 or 3072 => "3K",
+            2560 when Math.Min(width, height) == 1440 => "QHD",
+            2048 => "2K",
+            1920 when Math.Min(width, height) == 1080 => "FHD",
+            1280 when Math.Min(width, height) == 720 => "HD",
+            _ => ""
+        };
+    }
+
     internal void SetVideoDetails(string value)
     {
         hasVideoDetails = true;
-        Details = value;
+        // Older library-cache entries start with the encoded dimensions as well.
+        var dimensions = value.Split('·', 2)[0].Split('×');
+        var tier = dimensions.Length == 2 && int.TryParse(dimensions[0], out var width) &&
+            int.TryParse(dimensions[1], out var height) ? ResolutionTier(width, height) : "";
+        Details = tier.Length == 0 ? value : $"{tier} · {value}";
     }
 }
 
@@ -67,7 +95,8 @@ public sealed partial class QueueOutput(string label, string path, OutputOption 
 public sealed partial class QueueItem(string source, bool sample, IReadOnlyList<QueueOutput> outputs, VrOptions correction, string collision) : ObservableObject
 {
     public Guid Id { get; init; } = Guid.NewGuid();
-    public string Source { get; } = source;
+    public string Source { get; private set; } = source;
+    internal void RenameSource(string value) { Source = value; OnPropertyChanged(nameof(Source)); OnPropertyChanged(nameof(Name)); }
     public bool Sample { get; } = sample;
     public IReadOnlyList<QueueOutput> Outputs { get; } = outputs;
     public VrOptions Correction { get; set; } = correction;

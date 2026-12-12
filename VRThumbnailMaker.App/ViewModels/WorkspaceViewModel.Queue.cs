@@ -20,6 +20,18 @@ public sealed partial class WorkspaceViewModel
     private Task queueRun = Task.CompletedTask;
     private Task queueSave = Task.CompletedTask;
     private readonly List<LogEntry> newQueueLogs = [];
+    private readonly HashSet<QueueItem> processingJobs = [];
+    private readonly HashSet<QueueItem> gpuWaiters = [];
+    private readonly HashSet<QueueItem> networkJobs = [];
+    private bool restoredQueue;
+    [ObservableProperty] private bool includeFailedOnResume;
+    [ObservableProperty] private bool checkingQueue;
+    [ObservableProperty] private string queueAction = "";
+    [ObservableProperty] private string retryAction = "";
+    [ObservableProperty] private string queueActivity = "";
+    [ObservableProperty] private bool showRetry;
+    [ObservableProperty] private bool showResumeOptions;
+    [ObservableProperty] private bool canRunQueue;
     private bool queuePaused;
     private bool queueClosing;
     private bool queueRecovering;
@@ -55,6 +67,7 @@ public sealed partial class WorkspaceViewModel
             foreach (var entry in await Task.Run(queueStore.LoadLog))
                 if (JsonSerializer.Deserialize<LogEntry>(entry) is { } log && Logs.Count < 1000)
                     Logs.Add(log);
+            restoredQueue = Jobs.Any(job => job.Outputs.Any(o => o.Status is "Pending" or "Interrupted" or "Paused"));
             QueueReady = true;
         }
         catch (Exception error)
@@ -168,32 +181,48 @@ public sealed partial class WorkspaceViewModel
     }
 
     [RelayCommand]
-    private async Task StartQueueAsync()
+    private async Task StartQueueAsync(string? mode)
     {
-        if (queueClosing || !QueueReady || (QueueBusy && !queuePaused)) return;
-        var pending = Jobs.Where(job => !activeJobs.ContainsKey(job))
-            .SelectMany(job => job.Outputs.Where(output => output.Status is "Pending" or "Paused")
-                .Select(output => (Job: job, Output: output, Path: output.Path))).ToArray();
-        var policies = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in pending)
-            policies[entry.Path] = entry.Output.CollisionOverride ?? entry.Job.Collision;
-        var decisions = await Views.OutputConflictWindow.ConfirmAsync(policies, () => !queueClosing && !closed);
-        if (decisions is null || queueClosing || closed) return;
-        foreach (var entry in pending)
-            if (entry.Output.Status is ("Pending" or "Paused") && entry.Output.Path == entry.Path &&
-                decisions.TryGetValue(entry.Path, out var policy))
-                entry.Output.CollisionOverride = policy;
-        queuePaused = false;
-        foreach (var job in Jobs)
+        if (queueClosing || !QueueReady || CheckingQueue) return;
+        if (QueueBusy)
         {
-            if (activeJobs.ContainsKey(job)) continue;
-            foreach (var output in job.Outputs.Where(output => output.Status == "Paused")) output.Status = "Pending";
-            Recompute(job);
+            if (!queuePaused && mode != "failed") PauseQueue();
+            return;
         }
-        QueueChanged();
-        if (queueRun.IsCompleted) queueRun = RunQueueAsync();
-    }
 
+        var failedOnly = mode == "failed";
+        bool Eligible(QueueOutput output) => failedOnly ? output.Status == "Failed" :
+            output.Status is "Pending" or "Paused" or "Interrupted" || IncludeFailedOnResume && output.Status == "Failed";
+        var pending = Jobs.SelectMany(job => job.Outputs.Where(Eligible)
+            .Select(output => (Job: job, Output: output, Path: output.Path))).ToArray();
+        if (pending.Length == 0) return;
+        CheckingQueue = true;
+        QueueChanged();
+        try
+        {
+            var policies = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var entry in pending)
+                policies[entry.Path] = entry.Output.CollisionOverride ?? entry.Job.Collision;
+            var decisions = await Views.OutputConflictWindow.ConfirmAsync(policies, () => !queueClosing && !closed);
+            if (decisions is null || queueClosing || closed) return;
+
+            HashSet<QueueOutput>? scope = failedOnly ? [] : null;
+            foreach (var entry in pending)
+            {
+                if (!Eligible(entry.Output) || entry.Output.Path != entry.Path || !Jobs.Contains(entry.Job)) continue;
+                if (decisions.TryGetValue(entry.Path, out var policy)) entry.Output.CollisionOverride = policy;
+                if (entry.Output.Status is "Interrupted" or "Failed") ResetForRetry(entry.Output);
+                else entry.Output.Status = "Pending";
+                scope?.Add(entry.Output);
+                Recompute(entry.Job);
+            }
+            queuePaused = false;
+            if (!failedOnly) restoredQueue = false;
+            IncludeFailedOnResume = false;
+            queueRun = RunQueueAsync(scope);
+        }
+        finally { CheckingQueue = false; QueueChanged(); }
+    }
     [RelayCommand]
     private void PauseQueue()
     {
@@ -249,12 +278,7 @@ public sealed partial class WorkspaceViewModel
             targets = targets.Where(output => ReferenceEquals(output, SelectedQueueOutput));
         foreach (var target in targets.Where(target => target.Status is "Failed" or "Interrupted" or "Cancelled"))
         {
-            target.RetryRequested = true;
-            target.Status = "Pending";
-            target.Progress = 0;
-            target.Error = null;
-            target.Started = null;
-            target.Finished = null;
+            ResetForRetry(target);
         }
         Recompute(job);
         QueueChanged();
@@ -302,7 +326,17 @@ public sealed partial class WorkspaceViewModel
         await SaveQueueAsync();
     }
 
-    private async Task RunQueueAsync()
+    private static void ResetForRetry(QueueOutput target)
+    {
+        target.RetryRequested = true;
+        target.Status = "Pending";
+        target.Progress = 0;
+        target.Error = null;
+        target.Started = null;
+        target.Finished = null;
+    }
+
+    private async Task RunQueueAsync(HashSet<QueueOutput>? scope)
     {
         QueueBusy = true;
         var running = new Dictionary<QueueItem, (Task Task, bool Network)>();
@@ -315,7 +349,8 @@ public sealed partial class WorkspaceViewModel
                     var settings = Settings.Copy();
                     var capacity = Math.Clamp(settings.Concurrency, 1, 8);
                     var networkCapacity = Math.Clamp(settings.NetworkConcurrency, 1, capacity);
-                    var waiting = Jobs.Where(job => job.Status == "Pending" && !running.ContainsKey(job)).ToArray();
+                    var waiting = Jobs.Where(job => job.Status == "Pending" && !running.ContainsKey(job) &&
+                        (scope is null || job.Outputs.Any(o => o.Status == "Pending" && scope.Contains(o)))).ToArray();
                     if (waiting.Length > 0 && running.Count < capacity)
                     {
                         var network = await Task.Run(() => waiting.ToDictionary(job => job, IsNetworkJob));
@@ -324,7 +359,8 @@ public sealed partial class WorkspaceViewModel
                             if (running.Count >= capacity || queuePaused) break;
                             if (!Jobs.Contains(job) || job.Status != "Pending") continue;
                             if (network[job] && running.Values.Count(value => value.Network) >= networkCapacity) continue;
-                            running.Add(job, (RunQueueJobAsync(job, settings, network[job]), network[job]));
+                            if (network[job]) networkJobs.Add(job);
+                            running.Add(job, (RunQueueJobAsync(job, settings, network[job], scope), network[job]));
                         }
                     }
                 }
@@ -357,12 +393,12 @@ public sealed partial class WorkspaceViewModel
         catch (IOException) { return true; }
     }
 
-    private async Task RunQueueJobAsync(QueueItem job, UserSettings settings, bool network)
+    private async Task RunQueueJobAsync(QueueItem job, UserSettings settings, bool network, HashSet<QueueOutput>? scope)
     {
         using var cancellation = new CancellationTokenSource();
         activeJobs.Add(job, cancellation);
         var token = cancellation.Token;
-        var outputs = job.Outputs.Where(output => output.Status == "Pending").ToArray();
+        var outputs = job.Outputs.Where(output => output.Status == "Pending" && (scope is null || scope.Contains(output))).ToArray();
         foreach (var output in outputs)
         {
             output.Status = "Preparing";
@@ -385,9 +421,15 @@ public sealed partial class WorkspaceViewModel
             if (gpu)
             {
                 job.Stage = "Waiting for GPU slot";
+                gpuWaiters.Add(job);
+                QueueChanged();
                 await queueGpu.WaitAsync(token);
+                gpuWaiters.Remove(job);
                 gpuAcquired = true;
             }
+            processingJobs.Add(job);
+            job.Stage = UiLanguage.Text("Preparing");
+            QueueChanged();
             for (var attempt = 0; ; attempt++)
             {
                 try
@@ -508,6 +550,9 @@ public sealed partial class WorkspaceViewModel
         finally
         {
             if (gpuAcquired) queueGpu.Release();
+            processingJobs.Remove(job);
+            gpuWaiters.Remove(job);
+            networkJobs.Remove(job);
             activeJobs.Remove(job);
             job.Finished = DateTimeOffset.Now;
             foreach (var output in outputs)
@@ -561,12 +606,29 @@ public sealed partial class WorkspaceViewModel
         var eta = "N/A";
         if (QueueBusy && !queuePaused && completed.Length >= 3)
         {
-            var remaining = pending + activeJobs.Keys.Sum(job => 1 - job.Progress / 100d);
-            var seconds = completed.Average(job => (job.Finished!.Value - job.Started!.Value).TotalSeconds) * remaining;
+            var remainingWork = pending + activeJobs.Keys.Sum(job => 1 - job.Progress / 100d);
+            var seconds = completed.Average(job => (job.Finished!.Value - job.Started!.Value).TotalSeconds) * remainingWork;
             if (seconds > 0 && seconds < TimeSpan.MaxValue.TotalSeconds) eta = TimeSpan.FromSeconds(seconds).ToString(@"d\.hh\:mm\:ss");
         }
+        var failed = Jobs.Sum(j => j.Outputs.Count(o => o.Status == "Failed"));
+        var remaining = Jobs.Count(j => j.Outputs.Any(o => o.Status is "Pending" or "Interrupted" or "Paused"));
+        var resuming = restoredQueue || queuePaused || Jobs.Any(j => j.Status is "Interrupted" or "Paused");
+        QueueAction = QueueBusy ? UiLanguage.Text(queuePaused ? "Pausing" : "Ⅱ Pause") :
+            resuming && remaining > 0 ? UiLanguage.Format("Resume {0} video(s)", remaining) : UiLanguage.Text("▶ Start");
+        CanRunQueue = QueueReady && !CheckingQueue && (QueueBusy ? !queuePaused : remaining > 0);
+        ShowRetry = failed > 0 && !QueueBusy;
+        RetryAction = UiLanguage.Format("Retry {0} failed output(s)", failed);
+        ShowResumeOptions = resuming && ShowRetry && remaining > 0;
+        QueueActivity = UiLanguage.Format("Processing {0}", processingJobs.Count);
+        if (gpuWaiters.Count > 0) QueueActivity += " · " + UiLanguage.Format("Waiting for GPU {0}", gpuWaiters.Count);
+        if (networkJobs.Count > 0) QueueActivity += " · " + UiLanguage.Format("Network videos {0}/{1}", networkJobs.Count, Math.Min(Settings.Concurrency, Settings.NetworkConcurrency));
+        if (restoredQueue)
+        {
+            var interrupted = Jobs.Count(j => j.Outputs.Any(o => o.Status == "Interrupted"));
+            QueueActivity = UiLanguage.Format("Restored queue · {0} interrupted video(s)", interrupted) + " · " + QueueActivity;
+        }
         QueueSummary = UiLanguage.Format("{0} total · {1} pending · {2} active · {3} completed · {4} failed/partial · {5} skipped · ETA {6}",
-            Jobs.Count, pending, activeJobs.Count,
+            Jobs.Count, pending, processingJobs.Count,
             counts.GetValueOrDefault("Completed"), counts.GetValueOrDefault("Failed") + counts.GetValueOrDefault("PartiallyCompleted"),
             counts.GetValueOrDefault("Skipped"), eta);
     }

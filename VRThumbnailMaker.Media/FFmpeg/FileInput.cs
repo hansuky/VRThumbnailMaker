@@ -20,7 +20,7 @@ internal sealed unsafe class FileInput : IDisposable
 
     public FileInput(string path)
     {
-        stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1,
+        stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 1,
             FileOptions.Asynchronous | FileOptions.RandomAccess);
         try
         {

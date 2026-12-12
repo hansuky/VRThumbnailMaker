@@ -72,6 +72,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
     {
         if (outputPresetFile is not null)
         {
+            catalogPath = Path.Combine(Path.GetDirectoryName(outputPresetFile)!, "file-catalog.json");
             outputPresetPath = outputPresetFile;
             vrPresetPath = Path.Combine(Path.GetDirectoryName(outputPresetFile)!, "vr-presets.json");
             presetSelectionPath = Path.Combine(Path.GetDirectoryName(outputPresetFile)!, "preset-selection.json");
@@ -85,6 +86,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
                 RememberCorrection();
             RefreshPlan();
             OnPropertyChanged(nameof(ViewportTransform));
+            OnPropertyChanged(nameof(EyeResolution));
             RequestProjection();
             InvalidateThumbnailPreview();
         };
@@ -291,6 +293,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
             Connection = result.Network ? "Network · accessible" : "Local · accessible";
             Status = $"{Media.Count:N0} videos found";
             AddLog("Info", path, Status);
+            await WatchLibraryAsync(path, recursive, token);
             await ReadFileDetailsAsync(result.Items, path, Settings.Copy(), token);
         }
         catch (OperationCanceledException)

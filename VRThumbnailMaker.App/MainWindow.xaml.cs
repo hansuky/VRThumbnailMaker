@@ -21,6 +21,11 @@ public partial class MainWindow : Window
         this.workspace = workspace;
         UiLanguage.Current.Apply(workspace.Settings.Language);
         InitializeComponent();
+        workspace.ConfirmRename = message => MessageBox.Show(this, message, UiLanguage.Text("Rename video and outputs"),
+            MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+        workspace.ConfirmFileRenames = ConfirmFileRenames;
+        workspace.ConfirmCatalog = message => OrganizerDialog(message, true);
+        workspace.InspectCatalog = message => OrganizerDialog(message, false);
         workspace.Selection = MediaList.SelectedItems;
         DataContext = workspace;
         Loaded += InitializeMedia;
@@ -74,6 +79,54 @@ public partial class MainWindow : Window
                 _ = workspace.LoadLibraryItemAsync(item);
     }
 
+    private void QueueRowContextOpening(object sender, ContextMenuEventArgs e)
+    {
+        e.Handled = true;
+        ShowQueueRowMenu((FrameworkElement)sender, true);
+    }
+
+    private void OpenQueueRowMenu(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        ShowQueueRowMenu((FrameworkElement)sender, false);
+    }
+
+    private void ShowQueueRowMenu(FrameworkElement anchor, bool atMouse)
+    {
+        if (anchor.DataContext is not QueueItem job) return;
+        workspace.SelectedJob = job;
+        var menu = new ContextMenu
+        {
+            Style = (Style)FindResource("PresetMenu"),
+            ItemContainerStyle = (Style)FindResource("PresetMenuAction"),
+            PlacementTarget = anchor,
+            Placement = atMouse ? System.Windows.Controls.Primitives.PlacementMode.MousePoint : System.Windows.Controls.Primitives.PlacementMode.Bottom
+        };
+        void Add(string label, System.Windows.Input.ICommand command, string? parameter = null)
+        {
+            var item = new MenuItem { Header = UiLanguage.Text(label) };
+            item.Click += (_, _) =>
+            {
+                if (!workspace.Jobs.Contains(job)) return;
+                workspace.SelectedJob = job;
+                if (command.CanExecute(parameter)) command.Execute(parameter);
+            };
+            menu.Items.Add(item);
+        }
+        if (job.Status is "Pending" or "Paused")
+        {
+            Add("Move up", workspace.MoveQueueCommand, "up");
+            Add("Move down", workspace.MoveQueueCommand, "down");
+        }
+        if (job.Outputs.Any(o => o.Status is "Failed" or "Interrupted" or "Cancelled"))
+            Add("Retry", workspace.RetryQueueCommand, "job");
+        if (job.Outputs.Any(o => o.Status is "Preparing" or "Running" or "Pending" or "Paused" or "Awaiting decision"))
+            Add("Cancel selected job", workspace.CancelQueueCommand, "selected");
+        if (job.Status is not ("Preparing" or "Running" or "Pausing" or "Cancelling"))
+            Add("Remove", workspace.RemoveJobCommand);
+        if (menu.Items.Count > 0) menu.IsOpen = true;
+    }
+
     private void OpenPresetMenu(object sender, RoutedEventArgs e)
     {
         var button = (Button)sender;
@@ -119,6 +172,117 @@ public partial class MainWindow : Window
         if (vr) workspace.VrPresetName = name.Text.Trim();
         else workspace.OutputPresetName = name.Text.Trim();
         command.Execute(null);
+    }
+
+    private async void RenameLibraryVideo(object sender, RoutedEventArgs e)
+    {
+        if (workspace.SelectedMedia is not { Sample: false } media) return;
+        var title = UiLanguage.Text("Rename video and outputs");
+        var dialog = new Window { Owner = this, Title = title, Width = 430, SizeToContent = SizeToContent.Height,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false };
+        var panel = new StackPanel { Margin = new Thickness(16) };
+        var name = new TextBox { Text = System.IO.Path.GetFileNameWithoutExtension(media.Path) };
+        panel.Children.Add(new TextBlock { Text = media.Name, Margin = new Thickness(0,0,0,8) });
+        panel.Children.Add(name);
+        var next = new Button { Content = UiLanguage.Text("Review changes"), IsDefault = true, HorizontalAlignment = HorizontalAlignment.Right };
+        next.Click += (_, _) => dialog.DialogResult = true;
+        panel.Children.Add(next);
+        dialog.Content = panel;
+        dialog.ContentRendered += (_, _) => { name.Focus(); name.SelectAll(); };
+        if (dialog.ShowDialog() == true) await workspace.RenameLibraryVideoAsync(media, name.Text);
+    }
+
+    private bool ConfirmFileRenames(int videos, IReadOnlyList<KeyValuePair<string, string>> moves)
+    {
+        var dialog = new Window { Owner = this, Title = UiLanguage.Text("Rename files"), Width = 640,
+            SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false };
+        var body = new StackPanel { Margin = new Thickness(16) };
+        body.Children.Add(new TextBlock { Text = UiLanguage.Format("{0} videos · {1} outputs", videos, moves.Count - videos),
+            Style = (Style)FindResource("Heading") });
+        foreach (var move in moves.Take(2))
+            body.Children.Add(new TextBlock { Text = $"{System.IO.Path.GetFileName(move.Key)} → {System.IO.Path.GetFileName(move.Value)}",
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 2) });
+        if (moves.Count > 2) body.Children.Add(new TextBlock { Text = UiLanguage.Format("And {0} more", moves.Count - 2),
+            Style = (Style)FindResource("Muted") });
+        var details = new Expander { Header = UiLanguage.Text("Show all paths"), Margin = new Thickness(0, 10, 0, 8) };
+        details.Expanded += (_, _) =>
+        {
+            details.Content ??= new TextBox { IsReadOnly = true, Height = 170, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, Text = string.Join("\n\n", moves.Select(m => m.Key + "\n → " + m.Value)) };
+        };
+        body.Children.Add(details);
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        actions.Children.Add(new Button { Content = UiLanguage.Text("Cancel"), IsCancel = true });
+        var apply = new Button { Content = UiLanguage.Format("Rename {0} files", moves.Count), Style = (Style)FindResource("Primary") };
+        apply.Click += (_, _) => dialog.DialogResult = true;
+        actions.Children.Add(apply);
+        body.Children.Add(actions);
+        dialog.Content = body;
+        return dialog.ShowDialog() == true;
+    }
+
+    private bool OrganizerDialog(string message, bool review)
+    {
+        var dialog = new Window { Owner = this, Title = UiLanguage.Text(review ? "Review changes" : "Related files"), Width = 700, Height = 460,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false };
+        var body = new DockPanel { Margin = new Thickness(12) };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        var cancel = new Button { Content = UiLanguage.Text(review ? "Cancel" : "Close"), IsCancel = true };
+        var apply = new Button { Content = UiLanguage.Text("Apply") };
+        apply.Click += (_,_) => dialog.DialogResult = true;
+        actions.Children.Add(cancel);
+        if (review) actions.Children.Add(apply);
+        DockPanel.SetDock(actions,Dock.Bottom); body.Children.Add(actions);
+        body.Children.Add(new TextBox { Text = message, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        dialog.Content = body;
+        return dialog.ShowDialog() == true;
+    }
+
+    private void CatalogFolderChanged(object sender, RoutedPropertyChangedEventArgs<object> e) =>
+        workspace.SelectCatalogFolder(e.NewValue as CatalogFolderNode);
+
+    private async void CatalogFolderExpanded(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is TreeViewItem { DataContext: CatalogFolderNode node })
+            await workspace.ExpandCatalogFolderAsync(node);
+    }
+
+    private async void AddOrganizerFolder(object sender, RoutedEventArgs e)
+    {
+        var picker = new Microsoft.Win32.OpenFolderDialog { Title = UiLanguage.Text("Add folder"), Multiselect = true };
+        if (picker.ShowDialog(this) == true) await workspace.AddCatalogLocationsAsync(picker.FolderNames);
+    }
+
+    private GridViewColumnHeader? sortedOrganizerHeader;
+    private void SortOrganizerColumn(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is not GridViewColumnHeader { Tag: string column } header) return;
+        var direction = workspace.SortCatalog(column);
+        if (sortedOrganizerHeader != null)
+            System.Windows.Automation.AutomationProperties.SetItemStatus(sortedOrganizerHeader, "");
+        System.Windows.Automation.AutomationProperties.SetItemStatus(header,
+            direction == System.ComponentModel.ListSortDirection.Ascending ? " ▲" : " ▼");
+        sortedOrganizerHeader = header;
+        e.Handled = true;
+    }
+
+    private void OrganizerSelectionChanged(object sender, SelectionChangedEventArgs e) =>
+        workspace.SelectCatalogFiles(OrganizerList.SelectedItems.Cast<CatalogFile>());
+
+    private void ToggleOrganizerSelection(object sender, RoutedEventArgs e)
+    {
+        if (workspace.VisibleSelectionState == true) OrganizerList.UnselectAll();
+        else OrganizerList.SelectAll();
+        e.Handled = true;
+    }
+
+    private void OrganizerCheck(object sender, RoutedEventArgs e)
+    {
+        if (sender is not CheckBox { DataContext: CatalogFile file } check) return;
+        if (check.IsChecked == true) OrganizerList.SelectedItems.Add(file);
+        else OrganizerList.SelectedItems.Remove(file);
+        e.Handled = true;
     }
 
     private void OpenSettings(object sender, RoutedEventArgs e) => ShowSettings();
