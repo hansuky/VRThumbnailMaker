@@ -79,7 +79,7 @@ public sealed partial class WorkspaceViewModel
 
     private sealed record PreparedRename(List<KeyValuePair<string, string>> Files, Func<Task> Update);
     private async Task ApplyMediaRenameAsync(MediaItem item, string target, bool external,
-        List<PreparedRename>? batch = null, string? organizerRoot = null)
+        List<PreparedRename>? batch = null, string? organizerRoot = null, CancellationToken token = default)
     {
         var source = item.Path;
         var jobs = Jobs.Where(job => PathComparer.Equals(job.Source, source)).ToArray();
@@ -130,8 +130,12 @@ public sealed partial class WorkspaceViewModel
                     if (output.ResultPath is { } actual && NumberedOutput(actual, output.Path, dest) is { } renamed)
                         Add(actual, renamed, output.Settings);
                 }
-            var files = await Task.Run(() => moves.Where(pair => pair.Key != pair.Value && File.Exists(pair.Key) &&
-                ThumbnailGenerator.IsExistingOutput(pair.Key, GetThumbnailOptions(templates[pair.Key]))).ToList());
+            var files = await Task.Run(() => moves.Where(pair =>
+            {
+                token.ThrowIfCancellationRequested();
+                return pair.Key != pair.Value && File.Exists(pair.Key) &&
+                    ThumbnailGenerator.IsExistingOutput(pair.Key, GetThumbnailOptions(templates[pair.Key]));
+            }).ToList(), token);
             if (external)
                 foreach (var file in files) known.Add(file.Key);
             if (!external) files.Add(new(source, target));
@@ -141,9 +145,12 @@ public sealed partial class WorkspaceViewModel
             {
                 var destinations = new HashSet<string>(PathComparer);
                 foreach (var (from, to) in files)
+                {
+                    token.ThrowIfCancellationRequested();
                     if (!destinations.Add(to) || Directory.Exists(to) || File.Exists(to) && !PathComparer.Equals(from, to))
                         throw new IOException(UiLanguage.Text("Destination already exists") + "\n" + to);
-            });
+                }
+            }, token);
             if (batch is not null)
             {
                 batch.Add(new(files, async () => { ApplyOutputPaths(files); await UpdateSourceAsync(); }));
@@ -211,16 +218,20 @@ public sealed partial class WorkspaceViewModel
         return Path.Combine(Path.GetDirectoryName(target)!, Path.GetFileNameWithoutExtension(target) + result[stem.Length..] + Path.GetExtension(target));
     }
 
-    internal static void MoveRenameGroup(IReadOnlyList<KeyValuePair<string, string>> files)
+    internal static void MoveRenameGroup(IReadOnlyList<KeyValuePair<string, string>> files,
+        CancellationToken token = default, IProgress<int>? progress = null)
     {
         var completed = new Stack<KeyValuePair<string, string>>();
         try
         {
             foreach (var file in files)
             {
+                token.ThrowIfCancellationRequested();
                 File.Move(file.Key, file.Value);
                 completed.Push(file);
+                progress?.Report(completed.Count);
             }
+            token.ThrowIfCancellationRequested();
         }
         catch (Exception original)
         {

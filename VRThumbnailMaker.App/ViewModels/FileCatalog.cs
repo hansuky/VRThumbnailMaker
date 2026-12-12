@@ -29,6 +29,7 @@ public sealed partial class CatalogFile : ObservableObject
     }
     public string Tags { get; set; } = "";
     public string Prefix { get; set; } = "";
+    public string? CustomNameStem { get; set; }
     [JsonIgnore] public string Name => System.IO.Path.GetFileName(Path);
     [JsonIgnore] public string Product => Code.Length == 0 ? "—" : $"{Code}-{Number}";
     [JsonIgnore] public string Tier => MediaItem.ResolutionTier(Width, Height);
@@ -44,7 +45,9 @@ public sealed partial class CatalogFile : ObservableObject
     [JsonIgnore] public string Location { get; set; } = "";
     [JsonIgnore] public string TagSuffix { get; set; } = "";
     [JsonIgnore]
-    public string Proposed => !ValidFields ? "" : $"{Product}{(Part.Length == 0 ? "" : "-" + Part)}_{Resolution}_{Actor}" +
+    public string Proposed => CustomNameStem is not null ? CustomNameStem + System.IO.Path.GetExtension(Path) : PatternName;
+    [JsonIgnore]
+    public string PatternName => !ValidFields ? "" : $"{Product}{(Part.Length == 0 ? "" : "-" + Part)}_{Resolution}_{Actor}" +
         (TagSuffix.Length > 0 && TagList.Contains(TagSuffix, StringComparer.OrdinalIgnoreCase) ? "_" + TagSuffix : "") + System.IO.Path.GetExtension(Path);
     [JsonIgnore] public IEnumerable<string> TagList => Tags.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
     [JsonIgnore]
@@ -154,6 +157,7 @@ public sealed class FileCatalog
         var row = Files.Find(f => string.Equals(f.Path, source, StringComparison.OrdinalIgnoreCase));
         if (row is null) return;
         row.Path = target;
+        if (row.CustomNameStem is not null && row.Name != row.Proposed) row.CustomNameStem = null;
         row.HasActorDraft = false;
         row.ReadNamedActor();
         row.Changed();

@@ -357,6 +357,7 @@ public sealed partial class WorkspaceViewModel
     internal async Task CloseMediaAsync()
     {
         closed = true;
+        StopCatalogWatchers();
         catalogRequest?.Cancel();
         await catalogTask;
         if (catalogLoaded)

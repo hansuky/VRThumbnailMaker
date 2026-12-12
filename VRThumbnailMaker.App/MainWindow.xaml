@@ -6,9 +6,20 @@
         Title="VR Thumbnail Maker" Width="1420" Height="850" MinWidth="920" MinHeight="620"
         WindowStartupLocation="CenterScreen" Icon="Assets/App.ico">
     <Window.Resources>
+<ContextMenu x:Key="OrganizerFileMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+    <MenuItem Header="{loc:Loc Key='Open file location'}" Click="OpenOrganizerFileLocation"/>
+    <MenuItem Header="{loc:Loc Key='Edit only this file'}" Click="EditSingleFile"/>
+</ContextMenu>
 <DataTemplate x:Key="OrganizerInspector"><StackPanel Margin="12" IsEnabled="{Binding CatalogEditable}">
 <TextBlock Style="{StaticResource Heading}" Text="{loc:Loc Path=CatalogEditorTitle}"/>
 <TextBlock Text="{Binding CatalogEditorTarget}" ToolTip="{Binding CatalogEditorTarget}" TextTrimming="CharacterEllipsis" Style="{StaticResource Muted}"/>
+<StackPanel Margin="0,8,0,0" Visibility="{Binding HasSingleCatalogSelection, Converter={StaticResource VisibleIf}}">
+    <TextBlock Text="{loc:Loc Key='Custom filename without extension'}" Margin="0,0,0,4"/>
+    <TextBox Text="{Binding CustomRenameStem, UpdateSourceTrigger=PropertyChanged}"
+             AutomationProperties.Name="{loc:Loc Key='Custom filename without extension'}"/>
+    <Button Content="{loc:Loc Key='Schedule custom filename'}" Command="{Binding ScheduleCatalogRenameCommand}"
+            CommandParameter="custom" HorizontalAlignment="Left" Margin="0,5,0,0"/>
+</StackPanel>
 <TextBlock Margin="0,10,0,4" Text="{loc:Loc Key='Company / series code'}"/>
 <c:CatalogSuggestBox x:Name="SingleFileCode" Candidates="{Binding CodeChoices}" Text="{Binding EditCode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
 <TextBlock Margin="0,10,0,4" Text="{loc:Loc Key='Product number'}"/>
@@ -18,6 +29,8 @@
 <TextBlock Margin="0,10,0,4" Text="{loc:Loc Key='Part'}"/>
 <c:CatalogSuggestBox Candidates="{Binding PartChoices}" Text="{Binding EditPart, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
 <WrapPanel Margin="0,5,0,4"><Button Content="{loc:Loc Key='Update draft'}" Command="{Binding EditCatalogCommand}" CommandParameter="fields"/><Button Content="{loc:Loc Key='Assign A, B, C'}" Command="{Binding EditCatalogCommand}" CommandParameter="sequence"/></WrapPanel>
+<Button Content="{loc:Loc Key='Schedule name from pattern'}" Command="{Binding ScheduleCatalogRenameCommand}" CommandParameter="pattern"
+        Visibility="{Binding HasSingleCatalogSelection, Converter={StaticResource VisibleIf}}" HorizontalAlignment="Left"/>
 <Expander Margin="0,4,0,2" Header="{loc:Loc Key='Ignore filename prefix'}"><StackPanel><c:CatalogSuggestBox Candidates="{Binding PrefixChoices}" Text="{Binding EditPrefix, UpdateSourceTrigger=PropertyChanged}"/><Button Content="{loc:Loc Key='Remember prefix'}" Command="{Binding EditCatalogCommand}" CommandParameter="prefix"/></StackPanel></Expander>
 <Expander Margin="0,4,0,2" Header="{loc:Loc Key='Actor aliases'}"><StackPanel><TextBlock Margin="0,10,0,4" Text="{loc:Loc Key='Alias for the entered actor'}"/><TextBox Text="{Binding ActorAlias, UpdateSourceTrigger=PropertyChanged}"/><Button Content="{loc:Loc Key='Update draft'}" Command="{Binding EditCatalogCommand}" CommandParameter="fields"/></StackPanel></Expander>
 <TextBlock Margin="0,10,0,4" Text="{loc:Loc Key='Tags'}"/><c:CatalogSuggestBox Candidates="{Binding TagChoices}" Text="{Binding EditTag, UpdateSourceTrigger=PropertyChanged}"/><WrapPanel Margin="0,5,0,4"><Button Content="{loc:Loc Key='Add tag'}" Command="{Binding EditCatalogCommand}" CommandParameter="addTag"/><Button Content="{loc:Loc Key='Remove tag'}" Command="{Binding EditCatalogCommand}" CommandParameter="removeTag"/></WrapPanel>
@@ -133,6 +146,16 @@
             </DockPanel>
         </Border>
         <Border DockPanel.Dock="Bottom" Background="{StaticResource PanelBrush}" Padding="8,5" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0"
+                            Visibility="{Binding CatalogRenameRunning, Converter={StaticResource VisibleIf}}">
+                    <TextBlock Text="{Binding CatalogRenameStatus}" VerticalAlignment="Center"/>
+                    <ProgressBar Width="90" Height="6" Margin="8,0"
+                                 AutomationProperties.Name="{loc:Loc Key='Filename change progress'}"
+                                 Value="{Binding CatalogRenameProgress, Mode=OneWay}"/>
+                    <Button Content="{loc:Loc Key='Cancel'}" Command="{Binding StopCatalogCommand}"
+                            IsEnabled="{Binding CatalogRenameCanCancel}" Padding="6,1"/>
+                </StackPanel>
             <WrapPanel>
                 <ProgressBar Width="96" Height="6" Value="{Binding QueueProgress, Mode=OneWay}" Margin="0,0,8,0" ToolTip="{Binding QueueSummary}"/>
                 <TextBlock Text="{loc:Loc Path=Status}" Margin="0,0,17,0"/>
@@ -142,6 +165,7 @@
                 <TextBlock Text="{loc:Loc Path=DecoderStatus, Format='Decoder · {0}'}" Style="{StaticResource Muted}" Margin="0,0,10,0"/>
                 <TextBlock Text="{loc:Loc Path=RenderStatus, Format='Renderer · {0}'}" Style="{StaticResource Muted}"/>
             </WrapPanel>
+            </DockPanel>
         </Border>
         <DockPanel DockPanel.Dock="Bottom" Visibility="{Binding PreviewRunning, Converter={StaticResource VisibleIf}}" Margin="8,4">
             <Button DockPanel.Dock="Right" Content="{loc:Loc Key='Stop preview'}" Command="{Binding StopPreviewCommand}"/>
@@ -440,11 +464,32 @@
                         <TextBlock Text="{Binding CatalogStatus}" TextWrapping="Wrap" Style="{StaticResource Muted}"/>
                         <DockPanel Margin="0,4,0,5">
                             <Button DockPanel.Dock="Right" Content="{Binding RenameButtonText}" Command="{Binding ReviewCatalogCommand}" IsEnabled="{Binding CatalogEditable}" Style="{StaticResource Primary}"/>
-                            <TextBlock Text="{loc:Loc Key='Planned filenames'}" FontWeight="Bold"/>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{loc:Loc Key='Planned filenames'}" FontWeight="Bold" VerticalAlignment="Center"/>
+                                <Button Content="{loc:Loc Key='Clear scheduled renames'}" Command="{Binding RemoveScheduledRenameCommand}"
+                                        Visibility="{Binding HasScheduledRenames, Converter={StaticResource VisibleIf}}"
+                                        IsEnabled="{Binding CatalogEditable}" Margin="6,0,0,0"/>
+                            </StackPanel>
                         </DockPanel>
                         <TextBlock Text="{Binding RenameSummary}" Margin="2,0,0,5" Style="{StaticResource Muted}"/>
-                        <ListBox MaxHeight="85" ItemsSource="{Binding CatalogPreview}"><ListBox.ItemTemplate><DataTemplate><TextBlock ToolTip="{Binding Path}"><Run Text="{Binding Name,Mode=OneWay}"/><Run Text=" → "/><Run Text="{Binding Proposed,Mode=OneWay}"/></TextBlock></DataTemplate></ListBox.ItemTemplate></ListBox></StackPanel>
-<ListView x:Name="OrganizerList" ItemsSource="{Binding CatalogView}" GridViewColumnHeader.Click="SortOrganizerColumn" SelectionMode="Extended" SelectionChanged="OrganizerSelectionChanged" ItemContainerStyle="{StaticResource DarkGridViewRow}" Background="{StaticResource PanelBrush}" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                        <ListBox MaxHeight="100" ItemsSource="{Binding CatalogPreview}">
+                            <ListBox.ItemTemplate><DataTemplate>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="{loc:Loc Key='Remove scheduled rename'}" Margin="0,0,6,0"
+                                            Visibility="{Binding DataContext.HasScheduledRenames, RelativeSource={RelativeSource AncestorType=ListBox}, Converter={StaticResource VisibleIf}}"
+                                            IsEnabled="{Binding DataContext.CatalogEditable, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                            Command="{Binding DataContext.RemoveScheduledRenameCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                            CommandParameter="{Binding Path}"/>
+                                    <TextBlock ToolTip="{Binding Path}" VerticalAlignment="Center"><Run Text="{Binding Name,Mode=OneWay}"/><Run Text=" → "/><Run Text="{Binding Proposed,Mode=OneWay}"/></TextBlock>
+                                </StackPanel>
+                            </DataTemplate></ListBox.ItemTemplate>
+                        </ListBox></StackPanel>
+<ListView x:Name="OrganizerList" ItemsSource="{Binding CatalogView}" GridViewColumnHeader.Click="SortOrganizerColumn" SelectionMode="Extended" SelectionChanged="OrganizerSelectionChanged" Background="{StaticResource PanelBrush}" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Recycling">
+<ListView.ItemContainerStyle>
+    <Style TargetType="ListViewItem" BasedOn="{StaticResource DarkGridViewRow}">
+        <Setter Property="ContextMenu" Value="{StaticResource OrganizerFileMenu}"/>
+    </Style>
+</ListView.ItemContainerStyle>
 <ListView.GroupStyle><GroupStyle><GroupStyle.HeaderTemplate><DataTemplate><TextBlock Text="{Binding Name}" Margin="4,6" FontWeight="Bold"/></DataTemplate></GroupStyle.HeaderTemplate></GroupStyle></ListView.GroupStyle>
 <ListView.View><GridView><GridView.ColumnHeaderTemplate><DataTemplate><StackPanel Orientation="Horizontal"><TextBlock Text="{Binding}"/><TextBlock Foreground="{StaticResource FocusBrush}" Text="{Binding (AutomationProperties.ItemStatus), RelativeSource={RelativeSource AncestorType=GridViewColumnHeader}}"/></StackPanel></DataTemplate></GridView.ColumnHeaderTemplate><GridViewColumn Width="35" Header="Selection"><GridViewColumn.HeaderTemplate><DataTemplate>
     <CheckBox Margin="0" Click="ToggleOrganizerSelection" IsChecked="{Binding DataContext.VisibleSelectionState,RelativeSource={RelativeSource AncestorType=ListView},Mode=OneWay}"

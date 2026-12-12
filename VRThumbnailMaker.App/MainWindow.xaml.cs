@@ -277,9 +277,15 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
+    private async void OpenOrganizerFileLocation(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: CatalogFile file })
+            await workspace.OpenCatalogFileLocationAsync(file.Path);
+    }
+
     private void EditSingleFile(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { DataContext: CatalogFile file }) return;
+        if (sender is not FrameworkElement { DataContext: CatalogFile file }) return;
         OrganizerList.UnselectAll();
         OrganizerList.SelectedItem = file;
         if (InspectorPane.Visibility != Visibility.Visible)

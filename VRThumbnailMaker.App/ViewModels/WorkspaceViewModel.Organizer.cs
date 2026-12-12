@@ -24,6 +24,10 @@ public sealed partial class WorkspaceViewModel
     private CancellationTokenSource? catalogRequest;
     private Task catalogTask = Task.CompletedTask;
     [ObservableProperty] private bool catalogBusy;
+    [ObservableProperty] private bool catalogRenameRunning;
+    [ObservableProperty] private bool catalogRenameCanCancel;
+    [ObservableProperty] private string catalogRenameStatus = "";
+    [ObservableProperty] private double catalogRenameProgress;
     public bool CatalogEditable => !CatalogBusy;
     partial void OnCatalogBusyChanged(bool value)
     {
@@ -40,6 +44,11 @@ public sealed partial class WorkspaceViewModel
     [ObservableProperty] private string editCode = "", editNumber = "", editActor = "", editPart = "", editTag = "", actorAlias = "";
     [ObservableProperty] private string locationLabel = "";
     [ObservableProperty] private string editPrefix = "";
+    [ObservableProperty] private string customRenameStem = "";
+    private sealed record RenameDraft(string Source, string Proposed, CatalogFile? Fields, string? CustomStem = null);
+    private readonly Dictionary<CatalogFile, RenameDraft> scheduledRenames = [];
+    public bool HasSingleCatalogSelection => CatalogSelection.Count == 1;
+    public bool HasScheduledRenames => scheduledRenames.Count > 0;
     public IEnumerable<string> PrefixChoices => Catalog.IgnoredPrefixes.Concat(Catalog.Files.Select(f => f.Prefix)).Where(p => p.Length > 0).Distinct(PathComparer);
     public sealed record ActorSuggestion(string Name, string Origin)
     {
@@ -75,10 +84,12 @@ public sealed partial class WorkspaceViewModel
     }
     internal void SelectCatalogFiles(IEnumerable<CatalogFile> files)
     {
-        foreach (var previous in CatalogSelection) previous.SetEditingName(null);
+        foreach (var previous in CatalogSelection)
+            previous.SetEditingName(scheduledRenames.GetValueOrDefault(previous)?.Proposed);
         CatalogSelection = files.ToArray();
         OnPropertyChanged(nameof(CatalogEditorTitle));
         OnPropertyChanged(nameof(CatalogEditorTarget));
+        OnPropertyChanged(nameof(HasSingleCatalogSelection));
         NotifySelectionHeader();
         string Common(Func<CatalogFile, string> select) => CatalogSelection.Select(select).Distinct().Take(2).ToArray() is [var value] ? value : "";
         EditCode = Common(f => f.Code);
@@ -87,13 +98,16 @@ public sealed partial class WorkspaceViewModel
         EditPart = Common(f => f.Part);
         EditTag = ActorAlias = "";
         EditPrefix = Common(f => f.Prefix);
+        CustomRenameStem = CatalogSelection is [var file]
+            ? scheduledRenames.GetValueOrDefault(file)?.CustomStem ?? file.CustomNameStem ?? Path.GetFileNameWithoutExtension(file.Name)
+            : "";
         UpdateRenamePreview();
     }
 
     public sealed record DraftName(string Path, string Name, string Proposed);
     public IReadOnlyList<DraftName> CatalogPreview { get; private set; } = [];
     public string RenameSummary { get; private set; } = "";
-    public string RenameButtonText => UiLanguage.Format("Rename files ({0})…", CatalogPreview.Count);
+    public string RenameButtonText => UiLanguage.Format(HasScheduledRenames ? "Review scheduled renames ({0})…" : "Rename files ({0})…", renameCount);
     public bool HasVisibleCatalogFiles => CatalogView is ListCollectionView { Count: > 0 };
     public bool? VisibleSelectionState => CatalogSelection.Count == 0 || !HasVisibleCatalogFiles ? false :
         CatalogView is ListCollectionView view && view.Count == CatalogSelection.Count ? true : null;
@@ -113,30 +127,112 @@ public sealed partial class WorkspaceViewModel
     }
 
     private bool selectionReady;
+    private int renameCount;
 
     private void UpdateRenamePreview()
     {
-        List<DraftName> changes = [];
-        int applied = 0, blocked = 0;
+        List<DraftName> preview = [];
+        int changed = 0, applied = 0, blocked = 0;
         foreach (var file in CatalogSelection)
+            file.SetEditingName((scheduledRenames.GetValueOrDefault(file) ?? CurrentRenameDraft(file)).Proposed);
+        var drafts = ReviewRenameDrafts();
+        foreach (var (file, draft) in drafts)
         {
-            var proposed = MakeDraft(file).Proposed;
-            file.SetEditingName(proposed);
-            if (proposed == file.Name) applied++;
-            else if (proposed.Length == 0 || file.Offline) blocked++;
-            else changes.Add(new(file.Path, file.Name, proposed));
+            if (HasScheduledRenames)
+                preview.Add(new(draft.Source, Path.GetFileName(draft.Source), draft.Proposed));
+            if (draft.Source != file.Path || HasScheduledRenames && !Catalog.Files.Contains(file) ||
+                file.Offline && draft.Proposed != file.Name || draft.Proposed.Length == 0) blocked++;
+            else if (draft.Proposed == file.Name) applied++;
+            else
+            {
+                changed++;
+                if (!HasScheduledRenames) preview.Add(new(file.Path, file.Name, draft.Proposed));
+            }
         }
-        CatalogPreview = changes;
-        selectionReady = changes.Count > 0 && blocked == 0;
-        RenameSummary = CatalogSelection.Count == 0 ? UiLanguage.Text("Select files to review their names.") :
-            UiLanguage.Format("Rename {0} · Already applied {1} · Needs attention {2}", changes.Count, applied, blocked);
+        CatalogPreview = preview;
+        renameCount = changed;
+        selectionReady = changed > 0 && blocked == 0;
+        RenameSummary = drafts.Count == 0 ? UiLanguage.Text("Select files to review their names.") :
+            UiLanguage.Format("Rename {0} · Already applied {1} · Needs attention {2}", changed, applied, blocked);
         OnPropertyChanged(nameof(RenameButtonText));
         OnPropertyChanged(nameof(RenameSummary));
         OnPropertyChanged(nameof(CatalogPreview));
+        OnPropertyChanged(nameof(HasScheduledRenames));
         ReviewCatalogCommand.NotifyCanExecuteChanged();
     }
 
     private bool CanReviewCatalog() => CatalogEditable && selectionReady;
+
+    private IReadOnlyDictionary<CatalogFile, RenameDraft> ReviewRenameDrafts() => HasScheduledRenames
+        ? scheduledRenames
+        : CatalogSelection.ToDictionary(file => file, CurrentRenameDraft);
+
+    private RenameDraft CurrentRenameDraft(CatalogFile file)
+    {
+        if (file.CustomNameStem is { } stem) return new(file.Path, file.Proposed, null, stem);
+        var fields = MakeDraft(file);
+        return new(file.Path, fields.Proposed, fields);
+    }
+
+    [RelayCommand]
+    private void ScheduleCatalogRename(string mode)
+    {
+        if (CatalogBusy || CatalogSelection is not [var file]) return;
+        RenameDraft draft;
+        if (mode == "custom")
+        {
+            var stem = CustomRenameStem;
+            if (string.IsNullOrWhiteSpace(stem) || stem.EndsWith(' ') || stem.EndsWith('.') ||
+                !IsValidRenameName(stem + Path.GetExtension(file.Path)))
+            {
+                CatalogStatus = UiLanguage.Text("Invalid Windows filename.");
+                return;
+            }
+            draft = new(file.Path, stem + Path.GetExtension(file.Path), null, stem);
+        }
+        else
+        {
+            var fields = MakeDraft(file);
+            draft = new(file.Path, fields.Proposed, fields);
+            if (!IsValidRenameName(draft.Proposed))
+            {
+                CatalogStatus = UiLanguage.Text("Resolve missing fields, offline locations and conflicts first.");
+                return;
+            }
+        }
+        if (draft.Proposed == file.Name)
+        {
+            CatalogStatus = UiLanguage.Text("No filename changes.");
+            return;
+        }
+        var staleFile = scheduledRenames.Keys.FirstOrDefault(previous => !ReferenceEquals(previous, file) &&
+            PathComparer.Equals(scheduledRenames[previous].Source, file.Path));
+        if (staleFile is not null) scheduledRenames.Remove(staleFile);
+        scheduledRenames[file] = draft;
+        file.SetEditingName(draft.Proposed);
+        CatalogStatus = UiLanguage.Format("{0} renames scheduled", scheduledRenames.Count);
+        UpdateRenamePreview();
+    }
+
+    [RelayCommand]
+    private void RemoveScheduledRename(string? path)
+    {
+        if (CatalogBusy) return;
+        var matches = scheduledRenames.Where(entry => path is null || PathComparer.Equals(entry.Value.Source, path)).ToArray();
+        foreach (var (file, _) in matches)
+        {
+            scheduledRenames.Remove(file);
+            file.SetEditingName(null);
+        }
+        CatalogStatus = UiLanguage.Format("{0} renames scheduled", scheduledRenames.Count);
+        UpdateRenamePreview();
+    }
+
+    private static bool IsValidRenameName(string name) =>
+        !string.IsNullOrWhiteSpace(name) && name.Length <= 255 &&
+        name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 &&
+        !System.Text.RegularExpressions.Regex.IsMatch(name.Split('.')[0].TrimEnd(),
+            @"^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     private CatalogFile MakeDraft(CatalogFile f)
     {
@@ -263,6 +359,12 @@ public sealed partial class WorkspaceViewModel
     [RelayCommand] private Task RefreshCatalogFilesAsync() => CatalogAction(RefreshAllLocationsAsync);
     [RelayCommand] private void StopCatalog()
     {
+        if (CatalogRenameRunning)
+        {
+            if (!CatalogRenameCanCancel) return;
+            CatalogRenameCanCancel = false;
+            CatalogRenameStatus = UiLanguage.Text("Canceling rename…");
+        }
         pendingScans.Clear();
         catalogRequest?.Cancel();
         OnPropertyChanged(nameof(CanRegisterLocations));
@@ -286,6 +388,8 @@ public sealed partial class WorkspaceViewModel
         if (ConfirmCatalog?.Invoke(UiLanguage.Text("Remove this location from the catalog?") + "\n" + location.Path) != true) return;
         Catalog.Files.RemoveAll(f => PathComparer.Equals(Catalog.RootFor(f.Path), location.Path));
         Catalog.Locations.Remove(location); CatalogLocation = null;
+        if (catalogWatchers.Remove(location, out var watcher)) watcher.Dispose();
+        dirtyCatalogLocations.Remove(location);
         RefreshCatalog(); await SaveCatalogAsync();
     });
 
@@ -299,7 +403,12 @@ public sealed partial class WorkspaceViewModel
             {
                 token.ThrowIfCancellationRequested();
                 CatalogStatus = UiLanguage.Text("Scanning") + " · " + location.Path;
-                try { await ScanLocationAsync(location, token); location.Offline = false; }
+                try
+                {
+                    await WatchCatalogLocationAsync(location, token);
+                    await ScanLocationAsync(location, token);
+                    location.Offline = false;
+                }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                 {
                     location.Offline = true;
@@ -623,22 +732,44 @@ public sealed partial class WorkspaceViewModel
     [RelayCommand(CanExecute = nameof(CanReviewCatalog))]
     private Task ReviewCatalogAsync() => CatalogAction(async token =>
     {
-        var selected = CatalogSelection.ToArray();
+        try { await ReviewCatalogRenameAsync(token); }
+        finally
+        {
+            CatalogRenameCanCancel = false;
+            CatalogRenameRunning = false;
+        }
+    });
+
+    private void UpdateCatalogRenameProgress(string status, int completed, int total)
+    {
+        CatalogRenameStatus = UiLanguage.Format(status, completed, total);
+        CatalogRenameProgress = 100.0 * completed / total;
+    }
+
+    private async Task ReviewCatalogRenameAsync(CancellationToken token)
+    {
+        var drafts = ReviewRenameDrafts();
+        var selected = drafts.Keys.ToArray();
         if (selected.Length == 0) return;
-        var drafts = selected.ToDictionary(f => f, MakeDraft);
-        if (selected.Any(f => !drafts[f].ValidFields || f.Offline && f.Name != drafts[f].Proposed))
+        if (selected.Any(f => !Catalog.Files.Contains(f) || f.Path != drafts[f].Source ||
+            drafts[f].Proposed.Length == 0 || f.Offline && f.Name != drafts[f].Proposed))
             throw new IOException(UiLanguage.Text("Resolve missing fields, offline locations and conflicts first."));
+        var selectedDestinations = selected.Where(f => drafts[f].Proposed.Length > 0)
+            .Select(f => Path.Combine(Path.GetDirectoryName(f.Path)!, drafts[f].Proposed)).ToHashSet(PathComparer);
         var destinations = new HashSet<string>(PathComparer);
         foreach (var file in Catalog.Files)
         {
             var proposed = drafts.TryGetValue(file, out var draft) ? draft.Proposed : file.Proposed;
             if (proposed.Length == 0) continue;
             var path = Path.Combine(Path.GetDirectoryName(file.Path)!, proposed);
-            if (!destinations.Add(path) && selected.Any(f => PathComparer.Equals(Path.Combine(Path.GetDirectoryName(f.Path)!, drafts[f].Proposed), path)))
+            if (!destinations.Add(path) && selectedDestinations.Contains(path))
                 throw new IOException(UiLanguage.Text("Conflicting output names") + "\n" + path);
         }
         var edited = selected.Where(f => f.Name != drafts[f].Proposed).ToArray();
         if (edited.Length == 0) { CatalogStatus = UiLanguage.Text("No filename changes."); return; }
+        UpdateCatalogRenameProgress("Preparing rename · {0}/{1} videos", 0, edited.Length);
+        CatalogRenameRunning = true;
+        CatalogRenameCanCancel = true;
         await renameGate.WaitAsync(token);
         try
         {
@@ -647,51 +778,77 @@ public sealed partial class WorkspaceViewModel
             {
                 token.ThrowIfCancellationRequested();
                 var proposed = drafts[f].Proposed;
-                if (proposed.Length > 255 || proposed.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
-                    System.Text.RegularExpressions.Regex.IsMatch(proposed.Split('.')[0], @"^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                if (!IsValidRenameName(proposed))
                     throw new ArgumentException(UiLanguage.Text("Invalid Windows filename.") + "\n" + proposed);
                 var target = Path.Combine(Path.GetDirectoryName(f.Path)!, proposed);
                 var item = Media.FirstOrDefault(m => PathComparer.Equals(m.Path, f.Path)) ?? new MediaItem(f.Path, "");
-                await ApplyMediaRenameAsync(item, target, false, plans, Media.Contains(item) ? libraryRoot : Catalog.RootFor(f.Path));
+                await ApplyMediaRenameAsync(item, target, false, plans, Media.Contains(item) ? libraryRoot : Catalog.RootFor(f.Path), token);
+                token.ThrowIfCancellationRequested();
+                UpdateCatalogRenameProgress("Preparing rename · {0}/{1} videos", plans.Count, edited.Length);
             }
             var moves = plans.SelectMany(p => p.Files).ToList();
             if (moves.Select(p => p.Key).Distinct(PathComparer).Count() != moves.Count || moves.Select(p => p.Value).Distinct(PathComparer).Count() != moves.Count)
                 throw new IOException(UiLanguage.Text("Conflicting output names"));
             var identities = await Task.Run(() => moves.ToDictionary(m => m.Key, m =>
             {
+                token.ThrowIfCancellationRequested();
                 var file = new FileInfo(m.Key);
                 return (file.Length, file.LastWriteTimeUtc);
             }, PathComparer), token);
-            if (closed || ConfirmFileRenames?.Invoke(edited.Length, moves) != true) return;
             token.ThrowIfCancellationRequested();
+            if (closed || ConfirmFileRenames?.Invoke(edited.Length, moves) != true) return;
             if (QueueBusy || CheckingQueue || OutputBusy || PreviewRunning) throw new IOException(UiLanguage.Text("Finish active processing before renaming files."));
+            CatalogRenameStatus = UiLanguage.Text("Checking files before rename…");
+            CatalogRenameProgress = 0;
+            IProgress<int> progress = new Progress<int>(count =>
+            {
+                if (CatalogRenameCanCancel)
+                    UpdateCatalogRenameProgress("Renaming files · {0}/{1}", count, moves.Count);
+            });
             await Task.Run(() =>
             {
-                foreach (var f in edited) CheckIdentity(f);
+                foreach (var f in edited)
+                {
+                    token.ThrowIfCancellationRequested();
+                    CheckIdentity(f);
+                }
                 foreach (var (path, identity) in identities)
                 {
+                    token.ThrowIfCancellationRequested();
                     var file = new FileInfo(path);
                     if (!file.Exists || (file.Length, file.LastWriteTimeUtc) != identity)
                         throw new IOException(UiLanguage.Text("Source changed. Refresh the catalog.") + "\n" + path);
                 }
-                MoveRenameGroup(moves);
+                progress.Report(0);
+                MoveRenameGroup(moves, token, progress);
             }, token);
+            CatalogRenameCanCancel = false;
+            UpdateCatalogRenameProgress("Updating catalog · {0}/{1} videos", 0, plans.Count);
             foreach (var f in edited)
             {
                 var draft = drafts[f];
-                f.Code = draft.Code;
-                f.Number = draft.Number;
-                f.Part = draft.Part;
-                f.Actor = draft.Actor;
-                f.HasActorDraft = false;
+                f.CustomNameStem = draft.CustomStem;
+                if (draft.Fields is { } fields)
+                {
+                    f.Code = fields.Code;
+                    f.Number = fields.Number;
+                    f.Part = fields.Part;
+                    f.Actor = fields.Actor;
+                    f.HasActorDraft = false;
+                }
+                scheduledRenames.Remove(f);
             }
-            foreach (var plan in plans) await plan.Update();
+            for (var i = 0; i < plans.Count; i++)
+            {
+                await plans[i].Update();
+                UpdateCatalogRenameProgress("Updating catalog · {0}/{1} videos", i + 1, plans.Count);
+            }
             SelectCatalogFiles(CatalogSelection);
             RefreshCatalog(); await SaveCatalogAsync();
             CatalogStatus = UiLanguage.Format("{0} files renamed", moves.Count);
         }
         finally { renameGate.Release(); }
-    });
+    }
     internal Func<int, IReadOnlyList<KeyValuePair<string, string>>, bool>? ConfirmFileRenames { get; set; }
     internal Func<string, bool>? ConfirmCatalog { get; set; }
 }

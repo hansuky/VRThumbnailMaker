@@ -629,4 +629,18 @@
   <data name="Selected files: {0}" xml:space="preserve"><value>선택한 파일 {0}개</value></data>
   <data name="Show suggestions" xml:space="preserve"><value>후보 목록 보기</value></data>
   <data name="Edit only this file" xml:space="preserve"><value>이 파일만 편집</value></data>
+  <data name="Open file location" xml:space="preserve"><value>탐색기에서 파일 위치 열기</value></data>
+  <data name="Filename change progress" xml:space="preserve"><value>이름 변경 진행률</value></data>
+  <data name="Preparing rename · {0}/{1} videos" xml:space="preserve"><value>이름 변경 준비 중 · 영상 {0}/{1}개</value></data>
+  <data name="Checking files before rename…" xml:space="preserve"><value>변경 전 파일 확인 중…</value></data>
+  <data name="Renaming files · {0}/{1}" xml:space="preserve"><value>이름 변경 중 · 파일 {0}/{1}개</value></data>
+  <data name="Updating catalog · {0}/{1} videos" xml:space="preserve"><value>목록 갱신 중 · 영상 {0}/{1}개</value></data>
+  <data name="Canceling rename…" xml:space="preserve"><value>이름 변경 취소 처리 중…</value></data>
+  <data name="Custom filename without extension" xml:space="preserve"><value>직접 입력할 파일 이름 (확장자 제외)</value></data>
+  <data name="Schedule custom filename" xml:space="preserve"><value>직접 입력한 이름 예약</value></data>
+  <data name="Schedule name from pattern" xml:space="preserve"><value>규칙으로 만든 이름 예약</value></data>
+  <data name="Review scheduled renames ({0})…" xml:space="preserve"><value>예약된 이름 변경 검토 ({0}건)…</value></data>
+  <data name="{0} renames scheduled" xml:space="preserve"><value>이름 변경 {0}건 예약됨</value></data>
+  <data name="Clear scheduled renames" xml:space="preserve"><value>예약 모두 해제</value></data>
+  <data name="Remove scheduled rename" xml:space="preserve"><value>예약 해제</value></data>
 </root>
