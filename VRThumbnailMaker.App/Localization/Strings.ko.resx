@@ -513,4 +513,18 @@
   <data name="Stop preview" xml:space="preserve"><value>미리보기 중지</value></data>
   <data name="Preview stopped" xml:space="preserve"><value>미리보기를 중지했습니다.</value></data>
   <data name="Damaged video: replaced sample {0:g} with frame {1:g}." xml:space="preserve"><value>영상 손상으로 요청 시점 {0:g}에 {1:g} 프레임을 사용했습니다.</value></data>
+  <data name="Existing file policy · {0}" xml:space="preserve"><value>기존 파일 처리 · {0}</value></data>
+  <data name="Registered policy · {0}" xml:space="preserve"><value>등록 시 기존 파일 처리 · {0}</value></data>
+  <data name="Selected action · {0}" xml:space="preserve"><value>이 출력에 적용 · {0}</value></data>
+  <data name="Existing outputs for this video" xml:space="preserve"><value>선택한 영상의 기존 결과물</value></data>
+  <data name="No matching files found" xml:space="preserve"><value>일치하는 결과물을 찾지 못했습니다.</value></data>
+  <data name="Storage settings" xml:space="preserve"><value>저장 설정 변경</value></data>
+  <data name="Existing output files" xml:space="preserve"><value>기존 결과물 확인</value></data>
+  <data name="{0} output file(s) already exist" xml:space="preserve"><value>저장할 위치에 결과물 {0}개가 이미 있습니다</value></data>
+  <data name="Choose how to handle these files for this run." xml:space="preserve"><value>이번 작업에서 아래 파일을 어떻게 처리할지 선택하세요.</value></data>
+  <data name="Keep existing files and skip them" xml:space="preserve"><value>건너뛰기 · 기존 파일 유지</value></data>
+  <data name="Replace existing outputs" xml:space="preserve"><value>덮어쓰기 · 기존 결과물을 새로 생성</value></data>
+  <data name="Keep both and save with a new name" xml:space="preserve"><value>둘 다 유지 · 새 이름으로 저장</value></data>
+  <data name="Start processing" xml:space="preserve"><value>작업 시작</value></data>
+  <data name="Generation canceled" xml:space="preserve"><value>생성을 취소했습니다.</value></data>
 </root>

@@ -136,6 +136,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
         foreach (var option in Settings.Outputs)
             option.PropertyChanged -= OutputChanged;
         Settings = updated;
+        OnPropertyChanged(nameof(DisplayedCollision));
         OnPropertyChanged(nameof(GpuName));
         AttachOutputs();
         OnPropertyChanged(nameof(CurrentOutput));
@@ -479,6 +480,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
 
     private void RefreshPlan()
     {
+        RefreshExistingOutputs();
         if (SelectedMedia is null)
         {
             PlannedName = "Select a video";

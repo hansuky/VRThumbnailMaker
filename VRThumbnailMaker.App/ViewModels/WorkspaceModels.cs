@@ -58,7 +58,7 @@ public sealed partial class QueueOutput(string label, string path, OutputOption 
     [ObservableProperty] private string? actualEncoder;
     [ObservableProperty] private string? encoderFallback;
     [ObservableProperty] private double? encodingSeconds;
-    public string? CollisionOverride { get; set; }
+    [ObservableProperty] private string? collisionOverride;
     public bool RetryRequested { get; set; }
     public DateTimeOffset? Started { get; set; }
     public DateTimeOffset? Finished { get; set; }

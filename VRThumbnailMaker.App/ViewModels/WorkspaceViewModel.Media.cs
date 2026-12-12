@@ -340,6 +340,7 @@ public sealed partial class WorkspaceViewModel
     internal async Task CloseMediaAsync()
     {
         closed = true;
+        outputLookup?.Cancel();
         snapshotRestore?.Cancel();
         thumbnailPreviewRequest?.Cancel();
         thumbnailExportRequest?.Cancel();

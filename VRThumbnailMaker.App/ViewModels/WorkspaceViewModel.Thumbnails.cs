@@ -25,6 +25,8 @@ public sealed partial class WorkspaceViewModel
     [ObservableProperty] private string previewJobStatus = "";
     [ObservableProperty] private double previewJobPercent;
     private CancellationTokenSource? thumbnailExportRequest;
+    private string? runningCollision;
+    public string DisplayedCollision => runningCollision ?? Settings.Collision;
     private DispatcherTimer? outputTimer;
     private ThumbnailPreview? latestPreview;
     private readonly Dictionary<(string Path, string Type), PreviewSnapshot> snapshots = [];
@@ -37,13 +39,71 @@ public sealed partial class WorkspaceViewModel
     [ObservableProperty] private string outputTimes = "";
     [ObservableProperty] private double outputProgress;
     [ObservableProperty] private IReadOnlyList<string> generatedFiles = [];
-    [ObservableProperty] private string? selectedGeneratedFile;
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(OpenThumbnailFileCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenThumbnailFolderCommand))]
+    private string? selectedGeneratedFile;
+    private readonly Dictionary<string, HashSet<string>> savedOutputPaths = new(StringComparer.OrdinalIgnoreCase);
+    private CancellationTokenSource? outputLookup;
+    private string? listedSource;
+    [ObservableProperty] private string existingOutputStatus = "";
+
+    private void RememberOutput(string source, string path)
+    {
+        if (!savedOutputPaths.TryGetValue(source, out var paths))
+            savedOutputPaths[source] = paths = new(StringComparer.OrdinalIgnoreCase);
+        paths.Add(path);
+    }
+
+    private async void RefreshExistingOutputs()
+    {
+        outputLookup?.Cancel();
+        var media = SelectedMedia;
+        if (listedSource != media?.Path)
+        {
+            listedSource = media?.Path;
+            SelectedGeneratedFile = null;
+            GeneratedFiles = [];
+            ExistingOutputStatus = "";
+        }
+        if (closed || Tab != 1 || media is not { Sample: false }) return;
+        using var request = new CancellationTokenSource();
+        outputLookup = request;
+        try
+        {
+            await Task.Delay(180, request.Token);
+            var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < Settings.Outputs.Length; i++)
+            {
+                try { paths.Add(Resolve(media.Path, i, Correction, Settings).Path); }
+                catch (Exception error) when (error is ArgumentException or PathTooLongException or NotSupportedException) { }
+            }
+            if (savedOutputPaths.TryGetValue(media.Path, out var saved)) paths.UnionWith(saved);
+            foreach (var job in Jobs.Where(job => string.Equals(job.Source, media.Path, StringComparison.OrdinalIgnoreCase)))
+                foreach (var output in job.Outputs)
+                    paths.Add(output.ResultPath ?? output.Path);
+            paths.Remove(media.Path);
+            var files = await Task.Run(() => paths.Where(path =>
+            {
+                request.Token.ThrowIfCancellationRequested();
+                return File.Exists(path);
+            }).ToArray(), request.Token);
+            if (request.IsCancellationRequested || closed) return;
+            var preferred = SelectedGeneratedFile;
+            GeneratedFiles = files;
+            SelectedGeneratedFile = files.Contains(preferred, StringComparer.OrdinalIgnoreCase) ? preferred : files.FirstOrDefault();
+            ExistingOutputStatus = files.Length == 0 ? "No matching files found" : "";
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        finally { if (outputLookup == request) outputLookup = null; }
+    }
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(PlayOutputCommand))]
     private bool outputBusy;
 
     partial void OnTabChanged(int value)
     {
+        RefreshExistingOutputs();
         if (value == 1)
         {
             CancelPlayback();
@@ -118,10 +178,10 @@ public sealed partial class WorkspaceViewModel
                 }
                 return;
             }
-            if (!preview && value.CompletedPath is { } path && !GeneratedFiles.Contains(path))
+            if (value.CompletedPath is { } path)
             {
-                GeneratedFiles = [.. GeneratedFiles, path];
-                SelectedGeneratedFile ??= path;
+                RememberOutput(source, path);
+                if (SelectedMedia?.Path == source) RefreshExistingOutputs();
             }
             if (!preview && (value.Message.Contains("unavailable. Trying", StringComparison.Ordinal) ||
                 value.IsOutputNotice))
@@ -344,14 +404,14 @@ public sealed partial class WorkspaceViewModel
         using var request = new CancellationTokenSource();
         thumbnailExportRequest = request;
         OutputBusy = true;
-        GeneratedFiles = [];
-        SelectedGeneratedFile = null;
         OutputProgress = 0;
         OutputStatusText = "Preparing output…";
         var clock = Stopwatch.StartNew();
         try
         {
             var snapshot = Settings.Copy();
+            runningCollision = snapshot.Collision;
+            OnPropertyChanged(nameof(DisplayedCollision));
             var correction = Correction.Copy();
             var outputs = Enumerable.Range(0, snapshot.Outputs.Length).Where(i => snapshot.Outputs[i].Enabled)
                 .Select(i =>
@@ -359,15 +419,28 @@ public sealed partial class WorkspaceViewModel
                     var target = Resolve(selected.Path, i, correction, snapshot);
                     return new ThumbnailDestination(GetThumbnailOptions(target.Settings), target.Path);
                 }).ToArray();
+            var policies = outputs.Select(output => output.Path!).Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(path => path, _ => snapshot.Collision, StringComparer.OrdinalIgnoreCase);
+            var decisions = await Views.OutputConflictWindow.ConfirmAsync(policies, () => !closed, request.Token);
+            if (decisions is null)
+            {
+                OutputStatusText = "Generation canceled";
+                return;
+            }
+            if (decisions.Count > 0)
+            {
+                runningCollision = decisions.Values.First();
+                OnPropertyChanged(nameof(DisplayedCollision));
+                outputs = outputs.Select(output => output with { Collision = decisions.GetValueOrDefault(output.Path!) }).ToArray();
+            }
             var run = await RunThumbnailsAsync(selected.Path, outputs, correction, false, snapshot.Collision, request.Token);
-            GeneratedFiles = run.Files.Select(file => file.Path).ToArray();
-            SelectedGeneratedFile = GeneratedFiles.FirstOrDefault();
+            foreach (var file in run.Files) RememberOutput(selected.Path, file.Path);
             OutputProgress = 100;
-            OutputStatusText = run.Backend is null ? "Existing outputs skipped." : $"Saved {GeneratedFiles.Count}/{outputs.Length} · {run.Backend}";
+            OutputStatusText = run.Backend is null ? "Existing outputs skipped." : $"Saved {run.Files.Count}/{outputs.Length} · {run.Backend}";
             AddLog("Info", selected.Name, $"{OutputStatusText} · {clock.Elapsed.TotalSeconds:F2}s total · {run.ExtractTime.TotalSeconds:F2}s extraction · {run.Samples} frames · {run.Reused} reused · {run.ReadBytes:N0} AVIO bytes");
             foreach (var file in run.Files)
                 AddLog("Info", Path.GetFileName(file.Path), $"{file.Encoder} · {file.Bytes:N0} bytes · {file.WriteTime.TotalSeconds:F2}s write · {file.Path}");
-            if (GeneratedFiles.Count > 0) selected.OutputStatus = $"{GeneratedFiles.Count} matching output(s)";
+            if (run.Files.Count > 0) selected.OutputStatus = $"{run.Files.Count} matching output(s)";
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { OutputStatusText = "Canceled · completed files were kept"; }
         catch (Exception error)
@@ -379,21 +452,26 @@ public sealed partial class WorkspaceViewModel
         {
             OutputBusy = false;
             thumbnailExportRequest = null;
+            runningCollision = null;
+            OnPropertyChanged(nameof(DisplayedCollision));
+            RefreshExistingOutputs();
         }
     }
 
     [RelayCommand] private void CancelThumbnailOutput() => thumbnailExportRequest?.Cancel();
 
-    [RelayCommand]
-    private void OpenThumbnailFile() => OpenThumbnailPath(SelectedGeneratedFile);
+    [RelayCommand(CanExecute = nameof(CanOpenThumbnail))]
+    private Task OpenThumbnailFileAsync() => OpenThumbnailPath(SelectedGeneratedFile);
 
-    [RelayCommand]
-    private void OpenThumbnailFolder() => OpenThumbnailPath(SelectedGeneratedFile is { } file ? Path.GetDirectoryName(file) : null);
+    [RelayCommand(CanExecute = nameof(CanOpenThumbnail))]
+    private Task OpenThumbnailFolderAsync() => OpenThumbnailPath(SelectedGeneratedFile is { } file ? Path.GetDirectoryName(file) : null);
 
-    private void OpenThumbnailPath(string? path)
+    private bool CanOpenThumbnail() => SelectedGeneratedFile is not null;
+
+    private async Task OpenThumbnailPath(string? path)
     {
         if (path is null) return;
-        try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
+        try { await Task.Run(() => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose()); }
         catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException)
         { OutputStatusText = error.Message; }
     }

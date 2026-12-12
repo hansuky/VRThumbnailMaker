@@ -64,7 +64,8 @@
                                     <ContentControl Content="{Binding CurrentOutput}" ContentTemplate="{StaticResource OutputFields}"/>
                                     <Separator Margin="0,9"/>
                                     <TextBlock Text="{loc:Loc Key='Expected Destination'}" Style="{StaticResource Heading}"/>
-                                    <Button Content="{loc:Loc Key='Output location'}"
+
+                                    <Button Content="{loc:Loc Key='Storage settings'}"
                                             Command="{Binding OpenStorageSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                             HorizontalAlignment="Left" Margin="0,0,0,5"
                                             ToolTip="{loc:Loc Key='Help.OpenStorageSettings'}"/>
@@ -257,10 +258,13 @@
                             <WrapPanel>
                                 <Button Content="{loc:Loc Key='▶ Preview'}" Command="{Binding PlayOutputCommand}" ToolTip="{loc:Loc Key='Help.OutputPreview'}" ToolTipService.ShowOnDisabled="True"/>
                                 <Button Content="{loc:Loc Key='Play / Pause'}" Command="{Binding PauseOutputCommand}" ToolTip="{loc:Loc Key='Play / Pause'}" ToolTipService.ShowOnDisabled="True"/>
+                                <TextBlock Text="{loc:Loc Path=DisplayedCollision, Format='Existing file policy · {0}'}" VerticalAlignment="Center" FontWeight="SemiBold" Margin="4,0,8,0"/>
                                 <Button Content="{loc:Loc Key='Generate enabled outputs'}" Command="{Binding GenerateThumbnailsCommand}" Style="{StaticResource Primary}" ToolTip="{loc:Loc Key='Help.GenerateEnabledOutputs'}" ToolTipService.ShowOnDisabled="True"/>
                                 <Button Content="{loc:Loc Key='Cancel generation'}" Command="{Binding CancelThumbnailOutputCommand}" IsEnabled="{Binding OutputBusy}" ToolTip="{loc:Loc Key='Help.CancelGeneration'}" ToolTipService.ShowOnDisabled="True"/>
                             </WrapPanel>
-                            <DockPanel Margin="0,6,0,0">
+                            <TextBlock Text="{loc:Loc Key='Existing outputs for this video'}" FontWeight="SemiBold" Margin="0,6,0,0"/>
+                            <TextBlock Text="{loc:Loc Path=ExistingOutputStatus}" Style="{StaticResource Muted}"/>
+                            <DockPanel Margin="0,2,0,0">
                                 <Button DockPanel.Dock="Right" Content="{loc:Loc Key='Open folder'}" Command="{Binding OpenThumbnailFolderCommand}" ToolTip="{loc:Loc Key='Help.OpenThumbnailFolderCommand'}" ToolTipService.ShowOnDisabled="True"/>
                                 <Button DockPanel.Dock="Right" Content="{loc:Loc Key='Open file'}" Command="{Binding OpenThumbnailFileCommand}" ToolTip="{loc:Loc Key='Help.OpenFile'}" ToolTipService.ShowOnDisabled="True"/>
                                 <ComboBox ItemsSource="{Binding GeneratedFiles}" SelectedItem="{Binding SelectedGeneratedFile}" AutomationProperties.Name="{loc:Loc Key='Generated outputs'}" ToolTip="{loc:Loc Key='Help.SelectedGeneratedFile'}" ToolTipService.ShowOnDisabled="True"/>
@@ -353,11 +357,13 @@
                                 <DataTrigger Binding="{Binding Tab}" Value="2"><Setter Property="ContentTemplate"><Setter.Value><DataTemplate><StackPanel Margin="11"><TextBlock Text="{loc:Loc Key='Job Details'}" Style="{StaticResource Heading}"/>
                                     <TextBlock Text="{loc:Loc Path=SelectedJob.Name, Empty='Select a queued video'}" TextWrapping="Wrap"/>
                                     <TextBlock Text="{loc:Loc Path=SelectedJob.Status}" Style="{StaticResource Muted}" Margin="0,5"/>
+                                    <TextBlock Text="{loc:Loc Path=SelectedJob.Collision, Format='Registered policy · {0}'}" FontWeight="SemiBold"/>
                                     <ListBox ItemsSource="{Binding SelectedJob.Outputs}" SelectedItem="{Binding SelectedQueueOutput}" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                         <ListBox.ItemTemplate><DataTemplate>
                                             <StackPanel Margin="0,4">
                                                 <TextBlock Text="{loc:Loc Path=Label}"/>
                                                 <TextBlock Text="{loc:Loc Path=Status}"/>
+                                                <TextBlock Text="{loc:Loc Path=CollisionOverride, Format='Selected action · {0}'}" FontWeight="SemiBold"/>
                                                 <TextBlock Text="{Binding Settings.Extension}" Style="{StaticResource Muted}"/>
                                                 <TextBlock Text="{Binding Settings.Codec}" Visibility="{Binding Settings.IsMp4, Converter={StaticResource VisibleIf}}" Style="{StaticResource Muted}"/>
                                                 <TextBlock Text="{Binding ActualEncoder}" Style="{StaticResource Muted}"/>
@@ -371,12 +377,19 @@
                                         </DataTemplate></ListBox.ItemTemplate>
                                     </ListBox>
                                     <Button Content="{loc:Loc Key='Retry selected output'}" Command="{Binding RetryQueueCommand}" CommandParameter="output" Margin="0,6"/>
-                                    <TextBlock Text="{loc:Loc Key='Output collision'}" Style="{StaticResource Heading}"/>
+                                    <StackPanel>
+                                        <StackPanel.Style><Style TargetType="StackPanel">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers><DataTrigger Binding="{Binding SelectedQueueOutput.Status}" Value="Awaiting decision">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger></Style.Triggers>
+                                        </Style></StackPanel.Style>
+                                        <TextBlock Text="{loc:Loc Key='Output collision'}" Style="{StaticResource Heading}"/>
                                     <WrapPanel>
                                         <Button Content="{loc:Loc Key='Skip'}" Command="{Binding ResolveQueueCollisionCommand}" CommandParameter="Skip"/>
                                         <Button Content="{loc:Loc Key='Rename'}" Command="{Binding ResolveQueueCollisionCommand}" CommandParameter="Rename"/>
                                         <Button Content="{loc:Loc Key='Overwrite'}" Command="{Binding ResolveQueueCollisionCommand}" CommandParameter="Overwrite"/>
-                                    </WrapPanel>
+                                    </WrapPanel></StackPanel>
 </StackPanel></DataTemplate></Setter.Value></Setter></DataTrigger>
                                 <DataTrigger Binding="{Binding Tab}" Value="3"><Setter Property="ContentTemplate"><Setter.Value><DataTemplate><StackPanel Margin="11"><TextBlock Text="{loc:Loc Key='Log Details'}" Style="{StaticResource Heading}"/>
                                     <TextBlock Text="{loc:Loc Path=SelectedLog.Subject, Empty='Select a log entry'}" TextWrapping="Wrap"/>

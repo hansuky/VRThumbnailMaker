@@ -168,9 +168,21 @@ public sealed partial class WorkspaceViewModel
     }
 
     [RelayCommand]
-    private void StartQueue()
+    private async Task StartQueueAsync()
     {
-        if (queueClosing || !QueueReady) return;
+        if (queueClosing || !QueueReady || (QueueBusy && !queuePaused)) return;
+        var pending = Jobs.Where(job => !activeJobs.ContainsKey(job))
+            .SelectMany(job => job.Outputs.Where(output => output.Status is "Pending" or "Paused")
+                .Select(output => (Job: job, Output: output, Path: output.Path))).ToArray();
+        var policies = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in pending)
+            policies[entry.Path] = entry.Output.CollisionOverride ?? entry.Job.Collision;
+        var decisions = await Views.OutputConflictWindow.ConfirmAsync(policies, () => !queueClosing && !closed);
+        if (decisions is null || queueClosing || closed) return;
+        foreach (var entry in pending)
+            if (entry.Output.Status is ("Pending" or "Paused") && entry.Output.Path == entry.Path &&
+                decisions.TryGetValue(entry.Path, out var policy))
+                entry.Output.CollisionOverride = policy;
         queuePaused = false;
         foreach (var job in Jobs)
         {
@@ -449,6 +461,8 @@ public sealed partial class WorkspaceViewModel
                             if (transient) retry ??= outcome.Failure;
                             output.Status = transient ? "Preparing" : outcome.State;
                             output.ResultPath = outcome.ResultPath;
+                            if (SelectedMedia?.Path == job.Source && outcome.State is ("Completed" or "Skipped"))
+                                RefreshExistingOutputs();
                             output.Error = outcome.Failure?.Message;
                             output.ActualEncoder = outcome.File?.Encoder;
                             output.EncoderFallback = outcome.File?.Fallback;
