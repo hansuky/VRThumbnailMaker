@@ -277,6 +277,29 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
+    private void EditSingleFile(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: CatalogFile file }) return;
+        OrganizerList.UnselectAll();
+        OrganizerList.SelectedItem = file;
+        if (InspectorPane.Visibility != Visibility.Visible)
+            TogglePanel(InspectorColumn, InspectorPane, InspectorSplitter, ShowInspector, 205, ref inspectorWidth);
+        InspectorPane.UpdateLayout();
+        FindCodeEditor(InspectorPane)?.FocusEditor();
+        e.Handled = true;
+    }
+
+    private static Controls.CatalogSuggestBox? FindCodeEditor(DependencyObject parent)
+    {
+        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, i);
+            if (child is Controls.CatalogSuggestBox { Name: "SingleFileCode" } editor) return editor;
+            if (FindCodeEditor(child) is { } match) return match;
+        }
+        return null;
+    }
+
     private void OrganizerCheck(object sender, RoutedEventArgs e)
     {
         if (sender is not CheckBox { DataContext: CatalogFile file } check) return;

@@ -7,17 +7,20 @@
         WindowStartupLocation="CenterScreen" Icon="Assets/App.ico">
     <Window.Resources>
 <DataTemplate x:Key="OrganizerInspector"><StackPanel Margin="12" IsEnabled="{Binding CatalogEditable}">
-<TextBlock Text="{loc:Loc Key='Batch edit'}" Style="{StaticResource Heading}"/>
-<StackPanel Orientation="Horizontal"><TextBlock Text="{loc:Loc Key='Selected files'}" Style="{StaticResource Muted}" Margin="0,0,6,0"/><TextBlock Text="{Binding CatalogSelection.Count}" FontWeight="SemiBold"/></StackPanel>
-<TextBlock Margin="0,10,0,4" Text="{loc:Loc Key='Company / series code'}"/><ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding CodeChoices}" Text="{Binding EditCode, UpdateSourceTrigger=PropertyChanged}"/><TextBlock Margin="0,10,0,4" Text="{loc:Loc Key='Product number'}"/><TextBox Text="{Binding EditNumber, UpdateSourceTrigger=PropertyChanged}"/><TextBlock Margin="0,10,0,4" Text="{loc:Loc Key='Actor'}"/><ComboBox IsEditable="True" IsTextSearchEnabled="False" IsSynchronizedWithCurrentItem="False" ItemsSource="{Binding ActorCandidates}" TextSearch.TextPath="Name" Text="{Binding EditActor, UpdateSourceTrigger=PropertyChanged}">
-    <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}"/></DataTemplate></ComboBox.ItemTemplate>
-    <ComboBox.GroupStyle><GroupStyle><GroupStyle.HeaderTemplate><DataTemplate><TextBlock Text="{loc:Loc Path=Name}" Style="{StaticResource Muted}" Margin="6,4"/></DataTemplate></GroupStyle.HeaderTemplate></GroupStyle></ComboBox.GroupStyle>
-</ComboBox>
-<TextBlock Margin="0,10,0,4" Text="{loc:Loc Key='Part'}"/><ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding PartChoices}" Text="{Binding EditPart, UpdateSourceTrigger=PropertyChanged}"/>
+<TextBlock Style="{StaticResource Heading}" Text="{loc:Loc Path=CatalogEditorTitle}"/>
+<TextBlock Text="{Binding CatalogEditorTarget}" ToolTip="{Binding CatalogEditorTarget}" TextTrimming="CharacterEllipsis" Style="{StaticResource Muted}"/>
+<TextBlock Margin="0,10,0,4" Text="{loc:Loc Key='Company / series code'}"/>
+<c:CatalogSuggestBox x:Name="SingleFileCode" Candidates="{Binding CodeChoices}" Text="{Binding EditCode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+<TextBlock Margin="0,10,0,4" Text="{loc:Loc Key='Product number'}"/>
+<c:CatalogSuggestBox Candidates="{Binding NumberChoices}" Text="{Binding EditNumber, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+<TextBlock Margin="0,10,0,4" Text="{loc:Loc Key='Actor'}"/>
+<c:CatalogSuggestBox Candidates="{Binding ActorCandidates}" Text="{Binding EditActor, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+<TextBlock Margin="0,10,0,4" Text="{loc:Loc Key='Part'}"/>
+<c:CatalogSuggestBox Candidates="{Binding PartChoices}" Text="{Binding EditPart, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
 <WrapPanel Margin="0,5,0,4"><Button Content="{loc:Loc Key='Update draft'}" Command="{Binding EditCatalogCommand}" CommandParameter="fields"/><Button Content="{loc:Loc Key='Assign A, B, C'}" Command="{Binding EditCatalogCommand}" CommandParameter="sequence"/></WrapPanel>
-<Expander Margin="0,4,0,2" Header="{loc:Loc Key='Ignore filename prefix'}"><StackPanel><ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding PrefixChoices}" Text="{Binding EditPrefix, UpdateSourceTrigger=PropertyChanged}"/><Button Content="{loc:Loc Key='Remember prefix'}" Command="{Binding EditCatalogCommand}" CommandParameter="prefix"/></StackPanel></Expander>
+<Expander Margin="0,4,0,2" Header="{loc:Loc Key='Ignore filename prefix'}"><StackPanel><c:CatalogSuggestBox Candidates="{Binding PrefixChoices}" Text="{Binding EditPrefix, UpdateSourceTrigger=PropertyChanged}"/><Button Content="{loc:Loc Key='Remember prefix'}" Command="{Binding EditCatalogCommand}" CommandParameter="prefix"/></StackPanel></Expander>
 <Expander Margin="0,4,0,2" Header="{loc:Loc Key='Actor aliases'}"><StackPanel><TextBlock Margin="0,10,0,4" Text="{loc:Loc Key='Alias for the entered actor'}"/><TextBox Text="{Binding ActorAlias, UpdateSourceTrigger=PropertyChanged}"/><Button Content="{loc:Loc Key='Update draft'}" Command="{Binding EditCatalogCommand}" CommandParameter="fields"/></StackPanel></Expander>
-<TextBlock Margin="0,10,0,4" Text="{loc:Loc Key='Tags'}"/><ComboBox IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding TagChoices}" Text="{Binding EditTag, UpdateSourceTrigger=PropertyChanged}"/><WrapPanel Margin="0,5,0,4"><Button Content="{loc:Loc Key='Add tag'}" Command="{Binding EditCatalogCommand}" CommandParameter="addTag"/><Button Content="{loc:Loc Key='Remove tag'}" Command="{Binding EditCatalogCommand}" CommandParameter="removeTag"/></WrapPanel>
+<TextBlock Margin="0,10,0,4" Text="{loc:Loc Key='Tags'}"/><c:CatalogSuggestBox Candidates="{Binding TagChoices}" Text="{Binding EditTag, UpdateSourceTrigger=PropertyChanged}"/><WrapPanel Margin="0,5,0,4"><Button Content="{loc:Loc Key='Add tag'}" Command="{Binding EditCatalogCommand}" CommandParameter="addTag"/><Button Content="{loc:Loc Key='Remove tag'}" Command="{Binding EditCatalogCommand}" CommandParameter="removeTag"/></WrapPanel>
 <Expander Margin="0,4,0,2" Header="{loc:Loc Key='Filename tag'}"><StackPanel><TextBlock Margin="0,10,0,4" Text="{loc:Loc Key='Include this tag when present'}"/><TextBox Text="{Binding Catalog.TagSuffix, UpdateSourceTrigger=PropertyChanged}"/><Button Content="{loc:Loc Key='Save naming rule'}" Command="{Binding EditCatalogCommand}" CommandParameter="rule"/></StackPanel></Expander>
 </StackPanel></DataTemplate>
 <DataTemplate x:Key="PresetInspector0"><StackPanel Margin="11"><TextBlock Text="{loc:Loc Key='VR Correction'}" Style="{StaticResource Heading}"/>
@@ -449,7 +452,11 @@
               ToolTip="{loc:Loc Key='Select or clear all visible files'}" AutomationProperties.Name="{loc:Loc Key='Select or clear all visible files'}"/>
 </DataTemplate></GridViewColumn.HeaderTemplate><GridViewColumn.CellTemplate><DataTemplate><CheckBox Focusable="False" Click="OrganizerCheck" IsChecked="{Binding IsSelected,RelativeSource={RelativeSource AncestorType=ListViewItem},Mode=OneWay}"/></DataTemplate></GridViewColumn.CellTemplate></GridViewColumn>
 <GridViewColumn Width="115" DisplayMemberBinding="{Binding Product}"><GridViewColumn.Header><GridViewColumnHeader Tag="Product" Content="{loc:Loc Key='Product code'}"/></GridViewColumn.Header></GridViewColumn>
-<GridViewColumn Width="175" DisplayMemberBinding="{Binding Name}"><GridViewColumn.Header><GridViewColumnHeader Tag="Name" Content="{loc:Loc Key='Current filename'}"/></GridViewColumn.Header></GridViewColumn>
+<GridViewColumn Width="195"><GridViewColumn.Header><GridViewColumnHeader Tag="Name" Content="{loc:Loc Key='Current filename'}"/></GridViewColumn.Header>
+<GridViewColumn.CellTemplate><DataTemplate><DockPanel>
+    <Button DockPanel.Dock="Right" Content="✎" Padding="4,0" Margin="3,0" Click="EditSingleFile" ToolTip="{loc:Loc Key='Edit only this file'}" AutomationProperties.Name="{loc:Loc Key='Edit only this file'}"/>
+    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}"/>
+</DockPanel></DataTemplate></GridViewColumn.CellTemplate></GridViewColumn>
 <GridViewColumn Width="92"><GridViewColumn.Header><GridViewColumnHeader Tag="NamingSortText" Content="{loc:Loc Key='Filename status'}"/></GridViewColumn.Header><GridViewColumn.CellTemplate><DataTemplate>
     <TextBlock Text="{loc:Loc Path=NamingState}"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Muted}"><Style.Triggers>
         <DataTrigger Binding="{Binding NamingState}" Value="Name already applied"><Setter Property="Foreground" Value="#8ADAB5"/></DataTrigger>

@@ -625,4 +625,8 @@
   <data name="And {0} more" xml:space="preserve"><value>외 {0}개</value></data>
   <data name="Show all paths" xml:space="preserve"><value>전체 변경 경로 보기</value></data>
   <data name="Rename {0} files" xml:space="preserve"><value>파일 {0}개 이름 변경 실행</value></data>
+  <data name="Edit file" xml:space="preserve"><value>개별 편집</value></data>
+  <data name="Selected files: {0}" xml:space="preserve"><value>선택한 파일 {0}개</value></data>
+  <data name="Show suggestions" xml:space="preserve"><value>후보 목록 보기</value></data>
+  <data name="Edit only this file" xml:space="preserve"><value>이 파일만 편집</value></data>
 </root>

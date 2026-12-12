@@ -41,7 +41,14 @@ public sealed partial class WorkspaceViewModel
     [ObservableProperty] private string locationLabel = "";
     [ObservableProperty] private string editPrefix = "";
     public IEnumerable<string> PrefixChoices => Catalog.IgnoredPrefixes.Concat(Catalog.Files.Select(f => f.Prefix)).Where(p => p.Length > 0).Distinct(PathComparer);
-    public sealed record ActorSuggestion(string Name, string Origin);
+    public sealed record ActorSuggestion(string Name, string Origin)
+    {
+        public override string ToString() => Name;
+    }
+    public string CatalogEditorTitle => CatalogSelection.Count == 1 ? "Edit file" : "Batch edit";
+    public string CatalogEditorTarget => CatalogSelection.Count == 1 ? CatalogSelection[0].Name :
+        UiLanguage.Format("Selected files: {0}", CatalogSelection.Count);
+    public IEnumerable<string> NumberChoices => Catalog.Files.Select(f => f.Number).Where(n => n.Length > 0).Distinct().Order();
     public ICollectionView ActorCandidates
     {
         get
@@ -70,6 +77,8 @@ public sealed partial class WorkspaceViewModel
     {
         foreach (var previous in CatalogSelection) previous.SetEditingName(null);
         CatalogSelection = files.ToArray();
+        OnPropertyChanged(nameof(CatalogEditorTitle));
+        OnPropertyChanged(nameof(CatalogEditorTarget));
         NotifySelectionHeader();
         string Common(Func<CatalogFile, string> select) => CatalogSelection.Select(select).Distinct().Take(2).ToArray() is [var value] ? value : "";
         EditCode = Common(f => f.Code);
@@ -448,7 +457,7 @@ public sealed partial class WorkspaceViewModel
         }
         else CatalogView.Refresh();
         OnPropertyChanged(nameof(Catalog)); SyncCatalogFolders();
-        OnPropertyChanged(nameof(CodeChoices)); OnPropertyChanged(nameof(ActorChoices)); OnPropertyChanged(nameof(ActorCandidates)); OnPropertyChanged(nameof(PrefixChoices)); OnPropertyChanged(nameof(TagChoices));
+        OnPropertyChanged(nameof(NumberChoices)); OnPropertyChanged(nameof(CodeChoices)); OnPropertyChanged(nameof(ActorChoices)); OnPropertyChanged(nameof(ActorCandidates)); OnPropertyChanged(nameof(PrefixChoices)); OnPropertyChanged(nameof(TagChoices));
     }
 
     [RelayCommand]
