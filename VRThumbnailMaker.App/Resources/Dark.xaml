@@ -106,7 +106,7 @@
         <Setter Property="CaretBrush" Value="White"/>
         <Setter Property="SelectionBrush" Value="#30669A"/>
         <Setter Property="SelectionTextBrush" Value="White"/>
-        <Setter Property="SelectionOpacity" Value="1"/>
+        <Setter Property="SelectionOpacity" Value="0.5"/>
         <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
         <Setter Property="Padding" Value="5,3"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
